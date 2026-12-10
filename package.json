@@ -85,6 +85,7 @@
 	],
 	"scripts": {
 		"build": "sh scripts/build.sh",
+		"generate": "node scripts/generate.mjs --check --compare",
 		"prepack": "npm run build",
 		"test": "npm run build && sh scripts/test.sh",
 		"format": "prettier --write --ignore-unknown ."
