@@ -178,4 +178,25 @@ export default {
 
 	"encodeURIComponent": { signatures: ["(uriComponent: string | number | boolean): EncodedUriComponent"] },
 	"encodeURI": { signatures: ["(uri: string): EncodedUri"] },
+
+	"Math.sign": integerIfFinite,
+	"Array#keys": { signatures: ["(): ArrayIterator<SafeInteger>"] },
+	"Array#entries": { signatures: ["(): ArrayIterator<[SafeInteger, T]>"] },
+	"ReadonlyArray#keys": { signatures: ["(): ArrayIterator<SafeInteger>"] },
+	"ReadonlyArray#entries": { signatures: ["(): ArrayIterator<[SafeInteger, T]>"] },
+	"RegExp#exec": {
+		comment: "A match's index is a position in the input string.",
+		signatures: ["(string: string): (RegExpExecArray & { index: SafeInteger }) | null"],
+	},
+	"String#match": {
+		comment: "Only strings and RegExps: a custom matcher can return anything. A global match has no index.",
+		signatures: ["(regexp: string | RegExp): (RegExpMatchArray & { index?: SafeInteger }) | null"],
+	},
+	"String#matchAll": {
+		signatures: ["(regexp: RegExp): RegExpStringIterator<RegExpExecArray & { index: SafeInteger }>"],
+	},
+
+	// Properties of objects only the runtime creates.
+	"ArrayBuffer": { properties: { byteLength: "Bytes", maxByteLength: "Bytes" } },
+	"SharedArrayBuffer": { properties: { byteLength: "Bytes", maxByteLength: "Bytes" } },
 } satisfies Table;

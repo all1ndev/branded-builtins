@@ -51,4 +51,21 @@ export default {
 		],
 	},
 	"Temporal.Now.timeZoneId": { signatures: ["(): TimeZoneId"] },
+	"Temporal.PlainYearMonth#toString": iso("IsoYearMonth"),
+	"Temporal.PlainYearMonth#toJSON": iso("IsoYearMonth"),
+	"Temporal.PlainMonthDay#toString": iso("IsoMonthDay"),
+	"Temporal.PlainMonthDay#toJSON": iso("IsoMonthDay"),
+
+	"Temporal.Instant": {
+		properties: { epochMilliseconds: "EpochMilliseconds", epochNanoseconds: "EpochNanoseconds" },
+	},
+	"Temporal.ZonedDateTime": {
+		comment: "A day's length in hours varies around offset changes: 23, 24, 25 or 23.5.",
+		properties: {
+			epochMilliseconds: "EpochMilliseconds",
+			epochNanoseconds: "EpochNanoseconds",
+			timeZoneId: "TimeZoneId",
+			hoursInDay: "Hours",
+		},
+	},
 } satisfies Table;

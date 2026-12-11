@@ -1,5 +1,10 @@
 // Property brands: the @types/node copy in packages/node writes them on the types themselves.
 import fs from "node:fs";
+import fsp from "node:fs/promises";
+import crypto from "node:crypto";
+import dgram from "node:dgram";
+import http2 from "node:http2";
+import { spawn } from "node:child_process";
 import net from "node:net";
 import dns from "node:dns";
 import tls from "node:tls";
@@ -60,3 +65,35 @@ declare const changes: StatementResultingChanges;
 changes.lastInsertRowid satisfies B.Integer | bigint;
 
 util.getCallSites()[0]!.lineNumber satisfies B.OneBased;
+
+process.pid satisfies B.Pid;
+process.ppid satisfies B.Pid;
+process.getuid?.() satisfies B.Uid | undefined;
+process.getgroups?.() satisfies B.Gid[] | undefined;
+// @ts-expect-error a pid isn't a port
+process.pid satisfies B.Port;
+spawn("node").pid satisfies B.Pid | undefined;
+declare const x509: crypto.X509Certificate;
+x509.fingerprint256 satisfies B.ColonHexFingerprint;
+crypto.createSecretKey(Buffer.alloc(32)).symmetricKeySize satisfies B.Bytes | undefined;
+declare const socket: net.Socket;
+socket.bytesRead satisfies B.Bytes;
+socket.remotePort satisfies B.Port | undefined;
+socket.remoteAddress satisfies B.IPv4 | B.IPv6 | undefined;
+new net.SocketAddress({ address: "127.0.0.1", port: 80 }).port satisfies B.Port;
+declare const rinfo: dgram.RemoteInfo;
+rinfo.size satisfies B.Bytes;
+rinfo.port satisfies B.Port;
+declare const srv: dns.SrvRecord;
+srv.port satisfies B.Port;
+declare const readStream: fs.ReadStream;
+readStream.bytesRead satisfies B.Bytes;
+declare const handle: fsp.FileHandle;
+handle.fd satisfies B.FileDescriptor;
+declare const session: http2.Http2Session;
+session.localSettings.initialWindowSize satisfies B.Bytes | undefined;
+session.state.localWindowSize satisfies B.Bytes | undefined;
+performance.nodeTiming.nodeStart satisfies B.PerformanceTimestamp;
+performance.nodeTiming.idleTime satisfies B.Milliseconds;
+new Blob(["a"]).size satisfies B.Bytes;
+new URL("https://a").origin satisfies B.Origin;

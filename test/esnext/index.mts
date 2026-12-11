@@ -52,3 +52,22 @@ new Intl.DurationFormat().resolvedOptions().locale satisfies B.LanguageTag;
 "" satisfies ReturnType<Temporal.Instant["toString"]>;
 0 satisfies ReturnType<Temporal.Duration["total"]>;
 "" satisfies ReturnType<Uint8Array["toBase64"]>;
+
+declare const yearMonth: Temporal.PlainYearMonth;
+declare const monthDay: Temporal.PlainMonthDay;
+yearMonth.toString() satisfies B.IsoYearMonth;
+yearMonth.toJSON() satisfies B.IsoYearMonth;
+monthDay.toString() satisfies B.IsoMonthDay;
+monthDay.toJSON() satisfies B.IsoMonthDay;
+// @ts-expect-error options can add a calendar annotation
+yearMonth.toString({ calendarName: "always" }) satisfies B.IsoYearMonth;
+const instant = Temporal.Now.instant();
+instant.epochMilliseconds satisfies B.EpochMilliseconds;
+instant.epochNanoseconds satisfies B.EpochNanoseconds;
+const zoned = Temporal.Now.zonedDateTimeISO();
+zoned.epochMilliseconds satisfies B.EpochMilliseconds;
+zoned.epochNanoseconds satisfies B.EpochNanoseconds;
+zoned.timeZoneId satisfies B.TimeZoneId;
+zoned.hoursInDay satisfies B.Hours;
+// @ts-expect-error a duration, not an instant
+instant.epochNanoseconds satisfies B.BigIntNanoseconds;

@@ -43,6 +43,8 @@ export type Microseconds = Brand<number, "Microseconds">;
 export type Nanoseconds = Brand<number, "Nanoseconds">;
 /** A duration in nanoseconds, as a bigint. */
 export type BigIntNanoseconds = Brand<bigint, "BigIntNanoseconds">;
+/** Nanoseconds since the Unix epoch, as a bigint: `Temporal.Instant#epochNanoseconds`. */
+export type EpochNanoseconds = Brand<bigint, "EpochNanoseconds">;
 
 export type Bytes = Brand<number, "Bytes">;
 export type Kilobytes = Brand<number, "Kilobytes">;
@@ -74,6 +76,8 @@ export type AnimationFrameId = Brand<number, "AnimationFrameId">;
 export type IdleCallbackId = Brand<number, "IdleCallbackId">;
 export type Uid = Brand<number, "Uid">;
 export type Gid = Brand<number, "Gid">;
+/** An operating system process id: `process.pid`, `ChildProcess#pid`. */
+export type Pid = Brand<number, "Finite" | "Integer" | "SafeInteger" | "Pid">;
 
 /** Output of `JSON.stringify()`. */
 export type Json = Brand<string, "Json">;
@@ -85,6 +89,8 @@ export type EncodedUri = Brand<string, "EncodedUri">;
 export type FormUrlEncoded = Brand<string, "FormUrlEncoded">;
 /** The serialized form of a `URL` object. */
 export type AbsoluteUrl = Brand<string, "AbsoluteUrl">;
+/** An origin as `URL#origin` serializes it: `https://example.com`, `http://localhost:8080`, or `"null"` for an opaque origin. Not a URL: it has no path. */
+export type Origin = Brand<string, "Origin">;
 /** A `data:` URL, as `HTMLCanvasElement#toDataURL()` returns. */
 export type DataUrl = Brand<string, "AbsoluteUrl" | "DataUrl">;
 /** An exact time in UTC that `Temporal.Instant.from()` accepts: `2026-01-01T12:00:00Z`. */
@@ -93,6 +99,10 @@ export type IsoInstant = Brand<string, "IsoInstant">;
 export type IsoUtcString = Brand<string, "IsoInstant" | "IsoUtcString">;
 /** A calendar date: `2026-01-01`, with a `[u-ca=…]` annotation for a non-ISO calendar. */
 export type IsoDate = Brand<string, "IsoDate">;
+/** A year and month: `2026-01`. A non-ISO calendar adds a reference day and a `[u-ca=…]` annotation. */
+export type IsoYearMonth = Brand<string, "IsoYearMonth">;
+/** A month and day: `01-15`. A non-ISO calendar adds a reference year and a `[u-ca=…]` annotation. */
+export type IsoMonthDay = Brand<string, "IsoMonthDay">;
 /** A wall-clock time: `12:00:00`, with fractional seconds when nonzero. */
 export type IsoTime = Brand<string, "IsoTime">;
 /** A date and wall-clock time without a time zone: `2026-01-01T12:00:00`, with a `[u-ca=…]` annotation for a non-ISO calendar. */

@@ -162,3 +162,20 @@ letters.includes("c");
 // its last overload keeps the brand.
 raw.search.call(raw, /x/) satisfies B.SafeInteger;
 ({}) as ReturnType<typeof raw.search> satisfies B.SafeInteger;
+
+Math.sign(1 as B.Finite) satisfies B.Integer;
+// @ts-expect-error NaN in, NaN out
+Math.sign(0) satisfies B.Integer;
+for (const index of ["a"].keys()) index satisfies B.SafeInteger;
+for (const [index] of (["a"] as readonly string[]).entries()) index satisfies B.SafeInteger;
+/a/.exec(raw)?.index satisfies B.SafeInteger | undefined;
+raw.match(/a/)?.index satisfies B.SafeInteger | undefined;
+for (const match of raw.matchAll(/a/g)) match.index satisfies B.SafeInteger;
+declare const matcher: { [Symbol.match](string: string): RegExpMatchArray | null };
+// @ts-expect-error a custom matcher can return anything
+raw.match(matcher)?.index satisfies B.SafeInteger | undefined;
+new ArrayBuffer(8).byteLength satisfies B.Bytes;
+new ArrayBuffer(8, { maxByteLength: 16 }).maxByteLength satisfies B.Bytes;
+new SharedArrayBuffer(8).byteLength satisfies B.Bytes;
+// @ts-expect-error
+new Uint8Array(8).length satisfies B.Bytes;

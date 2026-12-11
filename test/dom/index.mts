@@ -103,3 +103,47 @@ for (const [name] of headers) name satisfies B.LowercaseHeaderName;
 [...headers.values()] satisfies B.HeaderName[];
 // @ts-expect-error
 CSS.escape(raw) satisfies B.RegExpSource;
+
+performance.timeOrigin satisfies B.EpochMilliseconds;
+declare const anyEntry: PerformanceEntry;
+anyEntry.duration satisfies B.Milliseconds;
+// @ts-expect-error a mark's name is the caller's string
+anyEntry.name satisfies B.AbsoluteUrl;
+declare const resource: PerformanceResourceTiming;
+resource.name satisfies B.AbsoluteUrl;
+declare const eventTiming: PerformanceEventTiming;
+eventTiming.processingStart satisfies B.PerformanceTimestamp;
+declare const serverTiming: PerformanceServerTiming;
+serverTiming.duration satisfies B.Milliseconds;
+declare const event: Event;
+event.timeStamp satisfies B.PerformanceTimestamp;
+new Blob([raw]).size satisfies B.Bytes;
+new File([raw], "a.txt").size satisfies B.Bytes;
+// @ts-expect-error the caller passes lastModified
+new File([raw], "a.txt").lastModified satisfies B.EpochMilliseconds;
+declare const channel: RTCDataChannel;
+channel.bufferedAmount satisfies B.Bytes;
+declare const subscription: PushSubscription;
+subscription.endpoint satisfies B.AbsoluteUrl;
+subscription.expirationTime satisfies B.EpochMilliseconds | null;
+declare const credential: PublicKeyCredential;
+credential.id satisfies B.Base64Url;
+declare const otherCredential: Credential;
+// @ts-expect-error only a PublicKeyCredential's id is base64url
+otherCredential.id satisfies B.Base64Url;
+document.URL satisfies B.AbsoluteUrl;
+document.body.baseURI satisfies B.AbsoluteUrl;
+new URL(raw).origin satisfies B.Origin;
+location.origin satisfies B.Origin;
+declare const anchor: HTMLAnchorElement;
+anchor.origin satisfies B.Origin;
+// @ts-expect-error an origin isn't a URL
+location.origin satisfies B.AbsoluteUrl;
+audioContext.currentTime satisfies B.Seconds;
+audioContext.baseLatency satisfies B.Seconds;
+declare const media: HTMLVideoElement;
+media.duration satisfies B.Seconds;
+// @ts-expect-error writable, so it stays plain
+media.currentTime satisfies B.Seconds;
+declare const audioData: AudioData;
+audioData.duration satisfies B.Microseconds;

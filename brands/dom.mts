@@ -124,4 +124,55 @@ export default {
 	"ImportMeta#resolve": { signatures: ["(specifier: string): AbsoluteUrl"] },
 
 	"CSS.escape": { signatures: ["(ident: string): CssIdentifier"] },
+
+	// Properties of objects only the browser creates. Undici's Request, WebSocket and EventSource back
+	// Node's globals, and the @types/node copy can't brand them, so their URLs stay plain.
+	"Performance": { properties: { timeOrigin: "EpochMilliseconds" } },
+	"PerformanceEntry": {
+		comment: "A measure's duration can be the caller's number, but it is milliseconds either way.",
+		properties: { duration: "Milliseconds" },
+	},
+	"PerformanceResourceTiming": {
+		comment: "The resolved request URL. Only here: a mark's or measure's name is the caller's string.",
+		properties: { name: "AbsoluteUrl" },
+	},
+	"PerformanceEventTiming": {
+		properties: { processingStart: "PerformanceTimestamp", processingEnd: "PerformanceTimestamp" },
+	},
+	"PerformanceServerTiming": {
+		comment: "The Server-Timing header's dur=, which the spec fixes in milliseconds.",
+		properties: { duration: "Milliseconds" },
+	},
+	"VideoPlaybackQuality": { properties: { creationTime: "PerformanceTimestamp" } },
+	"Event": {
+		comment: "Set when the event is created; EventInit has no timeStamp.",
+		properties: { timeStamp: "PerformanceTimestamp" },
+	},
+	"Blob": { properties: { size: "Bytes" } },
+	"EncodedAudioChunk": { properties: { byteLength: "Bytes" } },
+	"EncodedVideoChunk": { properties: { byteLength: "Bytes" } },
+	"RTCDataChannel": { properties: { bufferedAmount: "Bytes" } },
+	"RTCCertificate": { properties: { expires: "EpochMilliseconds" } },
+	"PushSubscription": { properties: { endpoint: "AbsoluteUrl", expirationTime: "EpochMilliseconds | null" } },
+	"PublicKeyCredential": {
+		comment: "WebAuthn's id is rawId in base64url. Only here: a PasswordCredential's id is a username.",
+		properties: { id: "Base64Url" },
+	},
+	"Document": { properties: { URL: "AbsoluteUrl", documentURI: "AbsoluteUrl" } },
+	"Node": { properties: { baseURI: "AbsoluteUrl" } },
+	"ServiceWorker": { properties: { scriptURL: "AbsoluteUrl" } },
+	"ServiceWorkerRegistration": { properties: { scope: "AbsoluteUrl" } },
+	"NavigationDestination": { properties: { url: "AbsoluteUrl" } },
+	"NavigationHistoryEntry": { properties: { url: "AbsoluteUrl | null" } },
+	"URL": { properties: { origin: "Origin" } },
+	"Location": { properties: { origin: "Origin" } },
+	"HyperlinkElementUtils": { properties: { origin: "Origin" } },
+	"BaseAudioContext": { properties: { currentTime: "Seconds" } },
+	"AudioContext": { properties: { baseLatency: "Seconds", outputLatency: "Seconds" } },
+	"AudioBuffer": { properties: { duration: "Seconds" } },
+	"AudioData": { comment: "WebCodecs counts time in microseconds.", properties: { duration: "Microseconds" } },
+	"HTMLMediaElement": {
+		comment: "NaN before the metadata loads and Infinity for a live stream: the brand marks the unit.",
+		properties: { duration: "Seconds" },
+	},
 } satisfies Table;
