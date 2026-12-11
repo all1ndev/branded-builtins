@@ -1,7 +1,16 @@
 {
 	"extends": "../../../tsconfig.base.json",
 	"compilerOptions": {
-		"typeRoots": ["../../../node_modules/@types26"]
+		// The brand types need no host. The generator loads this config too, with its own `lib` and
+		// `types` for each copy.
+		"typeRoots": ["../../../node_modules/@types26"],
+		"types": [],
+		"rootDir": ".",
+		"outDir": "../dist",
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"isolatedDeclarations": true
 	},
 	"include": ["index.ts"]
 }

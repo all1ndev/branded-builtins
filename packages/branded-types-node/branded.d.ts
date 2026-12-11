@@ -1,4 +1,4 @@
-// Helper types for the @types/node copy in packages/branded-types-node, which imports them from "./node/types".
+// Helper types the @types/node copy writes its brands with, imported by each copy file from "./branded" (or "../branded"). Hand-written, not generated.
 
 import type { LookupAddress, SoaRecord } from "node:dns";
 import type { Stats, StatsFs } from "node:fs";
@@ -31,7 +31,7 @@ import type {
 	Uid,
 	WellFormedString,
 	ZeroBased,
-} from "../index.ts";
+} from "@all1ndev/branded-builtins";
 
 export type BrandedStats = Stats & {
 	size: Bytes;
