@@ -1,19 +1,9 @@
 import type { Table } from "./types.mts";
 
-// One table for every @types/node major. An entry with `only` applies to those versions; the others
-// must still declare it, or the generator fails.
-
-export const header = `
-/// <reference types="node" preserve="true" />
-/// <reference path="../shared/web.ts" preserve="true" />
-
-// Augmentations for one @types/node major. Each API is augmented in the module that declares it
-// ("fs" in 22 and 24, "node:fs" in 26): augmenting a module that re-exports it would shadow the
-// original overloads instead of adding to them.
-`;
+// The brands of the @types/node copy in packages/node, which scripts/generate.mjs writes in place.
 
 export const prelude = `
-// Inside \`declare module "node:crypto"\`, \`UUID\` means crypto's own type.
+// Inside "node:crypto", \`UUID\` means crypto's own type, so the table names the brand this way.
 type BrandedUUID = UUID;
 `;
 
@@ -136,29 +126,12 @@ export default {
 		signatures: ["(specifier: string | URL, base?: string | URL): AbsolutePath | undefined"],
 	},
 	"module.getCompileCacheDir": { signatures: ["(): AbsolutePath | undefined"] },
-	"module.enableCompileCache": [
-		{
-			comment: "A relative cache directory is resolved against the working directory.",
-			only: ["node26"],
-			signatures: [
-				"(options?: string | EnableCompileCacheOptions): EnableCompileCacheResult & { directory?: AbsolutePath }",
-			],
-		},
-		{
-			comment: "A relative cache directory is resolved against the working directory.",
-			only: ["node24"],
-			signatures: [
-				"(cacheDir?: string): EnableCompileCacheResult & { directory?: AbsolutePath }",
-				"// 22 takes only a directory.",
-				"(options?: string | EnableCompileCacheOptions): EnableCompileCacheResult & { directory?: AbsolutePath }",
-			],
-		},
-		{
-			comment: "A relative cache directory is resolved against the working directory.",
-			only: ["node22"],
-			signatures: ["(cacheDir?: string): EnableCompileCacheResult & { directory?: AbsolutePath }"],
-		},
-	],
+	"module.enableCompileCache": {
+		comment: "A relative cache directory is resolved against the working directory.",
+		signatures: [
+			"(options?: string | EnableCompileCacheOptions): EnableCompileCacheResult & { directory?: AbsolutePath }",
+		],
+	},
 	"module.SourceMap#findEntry": {
 		signatures: ["(lineOffset: number, columnOffset: number): ZeroBasedSourceMapping<SourceMapping> | {}"],
 	},
@@ -199,7 +172,6 @@ export default {
 		signatures: ["(prefix: AbsolutePath, options?: PathEncodingOption): AbsolutePath"],
 	},
 	"fs.mkdtempDisposableSync": {
-		only: ["node24", "node26"],
 		signatures: [
 			"(prefix: AbsolutePath, options?: PathEncodingOption): DisposableTempDir & { path: AbsolutePath }",
 		],
@@ -247,7 +219,6 @@ export default {
 		signatures: ["(prefix: AbsolutePath, options?: PathEncodingOption): Promise<AbsolutePath>"],
 	},
 	"fs/promises.mkdtempDisposable": {
-		only: ["node24", "node26"],
 		signatures: [
 			"(prefix: AbsolutePath, options?: PathEncodingOption): Promise<DisposableTempDir & { path: AbsolutePath }>",
 		],
@@ -267,22 +238,13 @@ export default {
 			"<E extends TextEncoding | BinaryEncoding>(path: PathLike | FileHandle, options: E | { encoding: E; flag?: OpenMode | undefined; signal?: AbortSignal | undefined }): Promise<Encoded<E>>",
 		],
 	},
-	"fs/promises.stat": [
-		{
-			only: ["node26"],
-			signatures: [
-				"(path: PathLike): Promise<BrandedStats>",
-				"(path: PathLike, opts?: StatOptions & { bigint?: false | undefined; throwIfNoEntry?: true | undefined }): Promise<BrandedStats>",
-				"(path: PathLike, opts: StatOptions & { bigint?: false | undefined; throwIfNoEntry: false }): Promise<BrandedStats | undefined>",
-			],
-		},
-		{
-			only: ["node22", "node24"],
-			signatures: [
-				"(path: PathLike, opts?: StatOptions & { bigint?: false | undefined }): Promise<BrandedStats>",
-			],
-		},
-	],
+	"fs/promises.stat": {
+		signatures: [
+			"(path: PathLike): Promise<BrandedStats>",
+			"(path: PathLike, opts?: StatOptions & { bigint?: false | undefined; throwIfNoEntry?: true | undefined }): Promise<BrandedStats>",
+			"(path: PathLike, opts: StatOptions & { bigint?: false | undefined; throwIfNoEntry: false }): Promise<BrandedStats | undefined>",
+		],
+	},
 	"fs/promises.lstat": {
 		signatures: ["(path: PathLike, opts?: StatOptions & { bigint?: false | undefined }): Promise<BrandedStats>"],
 	},
@@ -291,20 +253,9 @@ export default {
 			"(path: PathLike, opts?: StatFsOptions & { bigint?: false | undefined }): Promise<BrandedStatsFs>",
 		],
 	},
-	"fs/promises.FileHandle#stat": [
-		{
-			only: ["node26"],
-			signatures: ["(opts?: StatOptions & { bigint?: false | undefined }): Promise<BrandedStats>"],
-		},
-		{
-			comment: "22's FileHandle#stat takes no throwIfNoEntry.",
-			only: ["node22", "node24"],
-			signatures: [
-				"(opts?: StatOptions & { bigint?: false | undefined }): Promise<BrandedStats>",
-				"(opts?: StatOptions & { bigint?: false | undefined; throwIfNoEntry: false }): Promise<BrandedStats | undefined>",
-			],
-		},
-	],
+	"fs/promises.FileHandle#stat": {
+		signatures: ["(opts?: StatOptions & { bigint?: false | undefined }): Promise<BrandedStats>"],
+	},
 	"fs/promises.FileHandle#readFile": {
 		signatures: [
 			"<E extends TextEncoding | BinaryEncoding>(options: E | { encoding: E; signal?: AbortSignal | undefined }): Promise<Encoded<E>>",
@@ -340,8 +291,7 @@ export default {
 		signatures: ["(): Promise<WellFormedString>"],
 	},
 	"buffer.Blob#textStream": {
-		only: ["node24", "node26"],
-		// Not the global ReadableStream. 24 imports this one as WebReadableStream, so it's named by module.
+		// Not the global ReadableStream, so it's named by module.
 		signatures: ['(): import("node:stream/web").ReadableStream<WellFormedString>'],
 	},
 	"os.homedir": { signatures: ["(): AbsolutePath"] },
@@ -368,77 +318,34 @@ export default {
 	},
 	"crypto.Hash#digest": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
 	"crypto.Hmac#digest": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
-	"crypto.Cipheriv#update": [
-		{
-			comment: "Cipher output goes through a string decoder, so each chunk is whole hex pairs or base64 groups.",
-			only: ["node26"],
-			signatures: [
-				"<E extends BinaryEncoding>(data: string | NodeJS.ArrayBufferView, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-		{
-			comment:
-				"22 names these Cipher and Decipher.\nCipher output goes through a string decoder, so each chunk is whole hex pairs or base64 groups.",
-			only: ["node24"],
-			signatures: [
-				"<E extends BinaryEncoding>(data: NodeJS.ArrayBufferView, inputEncoding: undefined, outputEncoding: E): Encoded<E>",
-				"<E extends BinaryEncoding>(data: string, inputEncoding: Encoding | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-	],
+	"crypto.Cipheriv#update": {
+		comment: "Cipher output goes through a string decoder, so each chunk is whole hex pairs or base64 groups.",
+		signatures: [
+			"<E extends BinaryEncoding>(data: string | NodeJS.ArrayBufferView, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
+		],
+	},
 	"crypto.Cipheriv#final": {
-		only: ["node24", "node26"],
 		signatures: ["<E extends BinaryEncoding>(outputEncoding: E): Encoded<E>"],
 	},
-	"crypto.Decipheriv#update": [
-		{
-			only: ["node26"],
-			signatures: [
-				"<E extends BinaryEncoding>(data: string | NodeJS.ArrayBufferView, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-		{
-			only: ["node24"],
-			signatures: [
-				"<E extends BinaryEncoding>(data: NodeJS.ArrayBufferView, inputEncoding: undefined, outputEncoding: E): Encoded<E>",
-				"<E extends BinaryEncoding>(data: string, inputEncoding: Encoding | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-	],
+	"crypto.Decipheriv#update": {
+		signatures: [
+			"<E extends BinaryEncoding>(data: string | NodeJS.ArrayBufferView, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
+		],
+	},
 	"crypto.Decipheriv#final": {
-		only: ["node24", "node26"],
 		signatures: ["<E extends BinaryEncoding>(outputEncoding: E): Encoded<E>"],
 	},
-	"crypto.Sign#sign": [
-		{
-			only: ["node26"],
-			signatures: [
-				"<E extends BinaryEncoding>(privateKey: KeyLike | SignKeyObjectInput | SignPrivateKeyInput | SignRawPrivateKeyInput | SignJsonWebKeyInput, outputFormat: E): Encoded<E>",
-			],
-		},
-		{
-			only: ["node22", "node24"],
-			signatures: [
-				"<E extends BinaryEncoding>(privateKey: KeyLike | SignKeyObjectInput | SignPrivateKeyInput | SignJsonWebKeyInput, outputFormat: E): Encoded<E>",
-			],
-		},
-	],
+	"crypto.Sign#sign": {
+		signatures: [
+			"<E extends BinaryEncoding>(privateKey: KeyLike | SignKeyObjectInput | SignPrivateKeyInput | SignRawPrivateKeyInput | SignJsonWebKeyInput, outputFormat: E): Encoded<E>",
+		],
+	},
 	"crypto.DiffieHellman#generateKeys": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
-	"crypto.DiffieHellman#computeSecret": [
-		{
-			only: ["node26"],
-			signatures: [
-				"<E extends BinaryEncoding>(otherPublicKey: BinaryLike, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-		{
-			only: ["node22", "node24"],
-			signatures: [
-				"<E extends BinaryEncoding>(otherPublicKey: NodeJS.ArrayBufferView, inputEncoding: null, outputEncoding: E): Encoded<E>",
-				"<E extends BinaryEncoding>(otherPublicKey: string, inputEncoding: BinaryToTextEncoding, outputEncoding: E): Encoded<E>",
-			],
-		},
-	],
+	"crypto.DiffieHellman#computeSecret": {
+		signatures: [
+			"<E extends BinaryEncoding>(otherPublicKey: BinaryLike, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
+		],
+	},
 	"crypto.DiffieHellman#getPrime": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
 	"crypto.DiffieHellman#getGenerator": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
 	"crypto.DiffieHellman#getPublicKey": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
@@ -446,40 +353,21 @@ export default {
 	"crypto.ECDH#generateKeys": {
 		signatures: ["<E extends BinaryEncoding>(encoding: E, format?: ECDHKeyFormat): Encoded<E>"],
 	},
-	"crypto.ECDH#computeSecret": [
-		{
-			only: ["node26"],
-			signatures: [
-				"<E extends BinaryEncoding>(otherPublicKey: BinaryLike, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
-			],
-		},
-		{
-			only: ["node22", "node24"],
-			signatures: [
-				"<E extends BinaryEncoding>(otherPublicKey: string, inputEncoding: BinaryToTextEncoding, outputEncoding: E): Encoded<E>",
-			],
-		},
-	],
+	"crypto.ECDH#computeSecret": {
+		signatures: [
+			"<E extends BinaryEncoding>(otherPublicKey: BinaryLike, inputEncoding: BufferEncoding | null | undefined, outputEncoding: E): Encoded<E>",
+		],
+	},
 	"crypto.ECDH#getPrivateKey": { signatures: ["<E extends BinaryEncoding>(encoding: E): Encoded<E>"] },
 	"crypto.ECDH#getPublicKey": {
 		signatures: ["<E extends BinaryEncoding>(encoding: E, format?: ECDHKeyFormat): Encoded<E>"],
 	},
-	"crypto.KeyObject#export": [
-		{
-			only: ["node26"],
-			signatures: [
-				'(options: (PublicKeyExportOptions | PrivateKeyExportOptions) & { format: "pem" }): Pem',
-				"(options: JwkKeyExportOptions): BrandedJsonWebKey<webcrypto.JsonWebKey>",
-			],
-		},
-		{
-			only: ["node22", "node24"],
-			signatures: [
-				'(options: KeyExportOptions<"pem">): Pem',
-				"(options: JwkKeyExportOptions): BrandedJsonWebKey<JsonWebKey>",
-			],
-		},
-	],
+	"crypto.KeyObject#export": {
+		signatures: [
+			'(options: (PublicKeyExportOptions | PrivateKeyExportOptions) & { format: "pem" }): Pem',
+			"(options: JwkKeyExportOptions): BrandedJsonWebKey<webcrypto.JsonWebKey>",
+		],
+	},
 	"crypto.X509Certificate#checkIP": { signatures: ["(ip: string): IPv4 | IPv6 | undefined"] },
 	"crypto.X509Certificate#toJSON": {
 		comment: "toJSON() returns the PEM certificate too, not JSON.",
@@ -499,7 +387,7 @@ export default {
 		comment: "Node requires max - min < 2 ** 48, so the result is always safe.",
 		signatures: ["(max: number): SafeInteger", "(min: number, max: number): SafeInteger"],
 	},
-	"crypto.randomUUIDv7": { only: ["node24", "node26"], signatures: ["(options?: RandomUUIDV7Options): BrandedUUID"] },
+	"crypto.randomUUIDv7": { signatures: ["(options?: RandomUUIDV7Options): BrandedUUID"] },
 	"crypto.getCipherInfo": {
 		signatures: [
 			"(nameOrNid: string | number, options?: CipherInfoOptions): (CipherInfo & { keyLength: Bytes; blockSize?: Bytes; ivLength?: Bytes }) | undefined",
@@ -509,60 +397,31 @@ export default {
 	"crypto.webcrypto.Crypto#randomUUID": { signatures: ["(): BrandedUUID"] },
 	"tls.getCACertificates": { signatures: ['(type?: "default" | "system" | "bundled" | "extra"): Pem[]'] },
 	"tls.TLSSocket#getCertificate": { signatures: ["(): BrandedPeerCertificate | object | null"] },
-	"perf_hooks.monitorEventLoopDelay": [
-		{
-			only: ["node24", "node26"],
-			signatures: ["(options?: EventLoopMonitorOptions): EventLoopDelays & ELDHistogram"],
-		},
-		{ only: ["node22"], signatures: ["(options?: EventLoopMonitorOptions): EventLoopDelays & IntervalHistogram"] },
-	],
+	"perf_hooks.monitorEventLoopDelay": {
+		signatures: ["(options?: EventLoopMonitorOptions): EventLoopDelays & ELDHistogram"],
+	},
 	"perf_hooks.eventLoopUtilization": {
-		only: ["node24", "node26"],
 		signatures: [
 			"(utilization1?: EventLoopUtilization, utilization2?: EventLoopUtilization): BrandedEventLoopUtilization",
 		],
 	},
 	"perf_hooks.Performance#now": { signatures: ["(): PerformanceTimestamp"] },
-	"perf_hooks.Performance#mark": [
-		{
-			comment: "A caller-supplied start time keeps the brand only if it already has it.",
-			only: ["node26"],
-			signatures: [
-				"(markName: string, markOptions?: PerformanceMarkOptions & { startTime?: PerformanceTimestamp | undefined }): PerformanceMark & { readonly startTime: PerformanceTimestamp }",
-			],
-		},
-		{
-			comment: "A caller-supplied start time keeps the brand only if it already has it.",
-			only: ["node22", "node24"],
-			signatures: [
-				"(name: string, options?: MarkOptions & { startTime?: PerformanceTimestamp | undefined }): PerformanceMark & { readonly startTime: PerformanceTimestamp }",
-			],
-		},
-	],
-	"perf_hooks.Performance#measure": [
-		{
-			comment:
-				"A named start mark can carry a caller's start time, so only a measure from the time origin or\nfrom a branded start keeps startTime branded.",
-			only: ["node26"],
-			signatures: [
-				"(measureName: string): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
-				"(measureName: string, startMark?: string, endMark?: string): PerformanceMeasure & { readonly duration: Milliseconds }",
-				"(measureName: string, options: PerformanceMeasureOptions & { start: PerformanceTimestamp }, endMark?: string): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
-				"(measureName: string, options: PerformanceMeasureOptions, endMark?: string): PerformanceMeasure & { readonly duration: Milliseconds }",
-			],
-		},
-		{
-			comment:
-				"A named start mark can carry a caller's start time, so only a measure from the time origin or\nfrom a branded start keeps startTime branded.",
-			only: ["node22", "node24"],
-			signatures: [
-				"(name: string): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
-				"(name: string, startMark?: string, endMark?: string): PerformanceMeasure & { readonly duration: Milliseconds }",
-				"(name: string, options: MeasureOptions & { start: PerformanceTimestamp }): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
-				"(name: string, options: MeasureOptions): PerformanceMeasure & { readonly duration: Milliseconds }",
-			],
-		},
-	],
+	"perf_hooks.Performance#mark": {
+		comment: "A caller-supplied start time keeps the brand only if it already has it.",
+		signatures: [
+			"(markName: string, markOptions?: PerformanceMarkOptions & { startTime?: PerformanceTimestamp | undefined }): PerformanceMark & { readonly startTime: PerformanceTimestamp }",
+		],
+	},
+	"perf_hooks.Performance#measure": {
+		comment:
+			"A named start mark can carry a caller's start time, so only a measure from the time origin or\nfrom a branded start keeps startTime branded.",
+		signatures: [
+			"(measureName: string): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
+			"(measureName: string, startMark?: string, endMark?: string): PerformanceMeasure & { readonly duration: Milliseconds }",
+			"(measureName: string, options: PerformanceMeasureOptions & { start: PerformanceTimestamp }, endMark?: string): PerformanceMeasure & { readonly startTime: PerformanceTimestamp; readonly duration: Milliseconds }",
+			"(measureName: string, options: PerformanceMeasureOptions, endMark?: string): PerformanceMeasure & { readonly duration: Milliseconds }",
+		],
+	},
 	"perf_hooks.Performance#getEntries": { signatures: ["(): BrandedPerformanceEntry[]"] },
 	"perf_hooks.Performance#getEntriesByName": {
 		signatures: ["(name: string, type?: EntryType): BrandedPerformanceEntry[]"],
@@ -574,7 +433,6 @@ export default {
 		],
 	},
 	"perf_hooks.Performance#eventLoopUtilization": {
-		only: ["node24", "node26"],
 		signatures: [
 			"(utilization1?: EventLoopUtilization, utilization2?: EventLoopUtilization): BrandedEventLoopUtilization",
 		],
@@ -596,12 +454,11 @@ export default {
 	"v8.getHeapCodeStatistics": { signatures: ["(): SizesInBytes<HeapCodeStatistics>"] },
 	"v8.SyncCPUProfileHandle#stop": {
 		comment: "Profiles are the JSON of a .cpuprofile or .heapprofile file.",
-		only: ["node24", "node26"],
 		signatures: ["(): Json"],
 	},
-	"v8.SyncHeapProfileHandle#stop": { only: ["node26"], signatures: ["(): Json"] },
-	"v8.CPUProfileHandle#stop": { only: ["node24", "node26"], signatures: ["(): Promise<Json>"] },
-	"v8.HeapProfileHandle#stop": { only: ["node24", "node26"], signatures: ["(): Promise<Json>"] },
+	"v8.SyncHeapProfileHandle#stop": { signatures: ["(): Json"] },
+	"v8.CPUProfileHandle#stop": { signatures: ["(): Promise<Json>"] },
+	"v8.HeapProfileHandle#stop": { signatures: ["(): Promise<Json>"] },
 	"v8.GCProfiler#stop": {
 		signatures: [
 			'(): { startTime: EpochMilliseconds; endTime: EpochMilliseconds; statistics: BrandedGCStatistics<GCProfilerResult["statistics"][number]>[]; } & GCProfilerResult',
@@ -622,59 +479,27 @@ export default {
 		comment: "Unpaired surrogates become U+FFFD.",
 		signatures: ["(string: string): WellFormedString"],
 	},
-	"util.getCallSites": [
-		{
-			only: ["node26"],
-			signatures: [
-				"(frameCount?: number, options?: GetCallSitesOptions): BrandedCallSite[]",
-				"(options: GetCallSitesOptions): BrandedCallSite[]",
-			],
-		},
-		{
-			comment: '"util" doesn\'t export GetCallSitesOptions.',
-			only: ["node22", "node24"],
-			signatures: [
-				"(frameCount?: number, options?: { sourceMap?: boolean | undefined }): BrandedCallSite[]",
-				"(options: { sourceMap?: boolean | undefined }): BrandedCallSite[]",
-			],
-		},
-	],
-	"util.TextDecoder#decode": [
-		{
-			comment:
-				"Decoders replace invalid sequences with U+FFFD (or throw when fatal), so the result has no lone surrogates.",
-			only: ["node26"],
-			signatures: ["(input?: NodeJS.AllowSharedBufferSource, options?: TextDecodeOptions): WellFormedString"],
-		},
-		{
-			comment:
-				"Decoders replace invalid sequences with U+FFFD (or throw when fatal), so the result has no lone surrogates.",
-			only: ["node22", "node24"],
-			signatures: [
-				"(input?: NodeJS.ArrayBufferView | ArrayBuffer | null, options?: { stream?: boolean | undefined }): WellFormedString",
-			],
-		},
-	],
-	"util.TextEncoder#encodeInto": [
-		{
-			comment: "`read` counts UTF-16 code units, so it stays a plain number.",
-			only: ["node26"],
-			signatures: ["(source: string, destination: Uint8Array): TextEncoderEncodeIntoResult & { written: Bytes }"],
-		},
-		{
-			comment: "`read` counts UTF-16 code units, so it stays a plain number.",
-			only: ["node22", "node24"],
-			signatures: ["(src: string, dest: Uint8Array): EncodeIntoResult & { written: Bytes }"],
-		},
-	],
+	"util.getCallSites": {
+		signatures: [
+			"(frameCount?: number, options?: GetCallSitesOptions): BrandedCallSite[]",
+			"(options: GetCallSitesOptions): BrandedCallSite[]",
+		],
+	},
+	"util.TextDecoder#decode": {
+		comment:
+			"Decoders replace invalid sequences with U+FFFD (or throw when fatal), so the result has no lone surrogates.",
+		signatures: ["(input?: NodeJS.AllowSharedBufferSource, options?: TextDecodeOptions): WellFormedString"],
+	},
+	"util.TextEncoder#encodeInto": {
+		comment: "`read` counts UTF-16 code units, so it stays a plain number.",
+		signatures: ["(source: string, destination: Uint8Array): TextEncoderEncodeIntoResult & { written: Bytes }"],
+	},
 	"TextDecoder#decode": {
 		comment:
 			"@types/node 26 declares the global TextDecoder and TextEncoder as extending util's, so they need the\nsame overloads: otherwise the DOM lib's declarations of them no longer match their base.",
-		only: ["node26"],
 		signatures: ["(input?: NodeJS.AllowSharedBufferSource, options?: TextDecodeOptions): WellFormedString"],
 	},
 	"TextEncoder#encodeInto": {
-		only: ["node26"],
 		signatures: ["(source: string, destination: Uint8Array): TextEncoderEncodeIntoResult & { written: Bytes }"],
 	},
 	"zlib.crc32": { signatures: ["(data: string | NodeJS.ArrayBufferView, value?: number): Uint32"] },
@@ -689,26 +514,24 @@ export default {
 		],
 	},
 	"sqlite.SQLTagStore#run": {
-		only: ["node24", "node26"],
 		signatures: ["(stringElements: TemplateStringsArray, ...boundParameters: SQLInputValue[]): BrandedChanges"],
 	},
 	"tty.WriteStream#getWindowSize": { signatures: ["(): [columns: Integer, rows: Integer]"] },
 	"readline.Interface#getCursorPos": { signatures: ["(): CursorPos & { rows: ZeroBased; cols: ZeroBased }"] },
 	"test.test.MockFunctionContext#callCount": { signatures: ["(): Integer"] },
 	"test.test.MockPropertyContext#accessCount": { signatures: ["(): Integer"] },
-	"ffi.dlsym": { only: ["node26"], signatures: ["(handle: DynamicLibrary, symbol: string): Pointer"] },
-	"ffi.getRawPointer": { only: ["node26"], signatures: ["(source: ArrayBuffer | NodeJS.ArrayBufferView): Pointer"] },
-	"ffi.getCurrentEventLoop": { only: ["node26"], signatures: ["(): Pointer"] },
-	"ffi.getInt8": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
-	"ffi.getUint8": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
-	"ffi.getInt16": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
-	"ffi.getUint16": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
-	"ffi.getInt32": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
-	"ffi.getUint32": { only: ["node26"], signatures: ["(pointer: bigint, offset?: number): Uint32"] },
-	"ffi.DynamicLibrary#getSymbol": { only: ["node26"], signatures: ["(name: string): Pointer"] },
-	"ffi.DynamicLibrary#getSymbols": { only: ["node26"], signatures: ["(): Record<string, Pointer>"] },
+	"ffi.dlsym": { signatures: ["(handle: DynamicLibrary, symbol: string): Pointer"] },
+	"ffi.getRawPointer": { signatures: ["(source: ArrayBuffer | NodeJS.ArrayBufferView): Pointer"] },
+	"ffi.getCurrentEventLoop": { signatures: ["(): Pointer"] },
+	"ffi.getInt8": { signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
+	"ffi.getUint8": { signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
+	"ffi.getInt16": { signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
+	"ffi.getUint16": { signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
+	"ffi.getInt32": { signatures: ["(pointer: bigint, offset?: number): SafeInteger"] },
+	"ffi.getUint32": { signatures: ["(pointer: bigint, offset?: number): Uint32"] },
+	"ffi.DynamicLibrary#getSymbol": { signatures: ["(name: string): Pointer"] },
+	"ffi.DynamicLibrary#getSymbols": { signatures: ["(): Record<string, Pointer>"] },
 	"ffi.DynamicLibrary#registerCallback": {
-		only: ["node26"],
 		signatures: [
 			"(callback: () => void): Pointer",
 			"<const T extends FunctionSignature>(signature: T, callback: CallbackFunctionFromSignature<T>): Pointer",
@@ -722,11 +545,10 @@ export default {
 		signatures: ["(): BrandedAddressInfo | string | null"],
 	},
 	"net.Socket#address": { signatures: ["(): BrandedAddressInfo | {}"] },
-	"net.BoundSocket#address": { only: ["node24", "node26"], signatures: ["(): BrandedAddressInfo"] },
+	"net.BoundSocket#address": { signatures: ["(): BrandedAddressInfo"] },
 	"dgram.Socket#address": { signatures: ["(): BrandedAddressInfo"] },
 	"dgram.Socket#remoteAddress": { signatures: ["(): BrandedAddressInfo"] },
 	"dgram.Socket#bindSync": {
-		only: ["node24", "node26"],
 		signatures: ["(options?: BindSyncOptions): BrandedAddressInfo"],
 	},
 	"dgram.Socket#getRecvBufferSize": { signatures: ["(): Bytes"] },
@@ -778,33 +600,41 @@ export default {
 	"async_hooks.triggerAsyncId": { signatures: ["(): AsyncId"] },
 	"async_hooks.AsyncResource#asyncId": { signatures: ["(): AsyncId"] },
 	"async_hooks.AsyncResource#triggerAsyncId": { signatures: ["(): AsyncId"] },
-	"crypto.Cipher#update": {
-		comment:
-			"24 renamed these to Cipheriv and Decipheriv.\nCipher output goes through a string decoder, so each chunk is whole hex pairs or base64 groups.",
-		only: ["node22"],
-		signatures: [
-			"<E extends BinaryEncoding>(data: NodeJS.ArrayBufferView, inputEncoding: undefined, outputEncoding: E): Encoded<E>",
-			"<E extends BinaryEncoding>(data: string, inputEncoding: Encoding | undefined, outputEncoding: E): Encoded<E>",
-		],
+
+	// Property brands. Each type is one an API returns, not one callers pass in, so only code that
+	// builds these objects itself has to change.
+	"fs.Stats": {
+		properties: {
+			size: "Bytes",
+			blksize: "Bytes",
+			mode: "FileMode",
+			uid: "Uid",
+			gid: "Gid",
+			atimeMs: "EpochMilliseconds",
+			mtimeMs: "EpochMilliseconds",
+			ctimeMs: "EpochMilliseconds",
+			birthtimeMs: "EpochMilliseconds",
+		},
 	},
-	"crypto.Cipher#final": {
-		only: ["node22"],
-		signatures: ["<E extends BinaryEncoding>(outputEncoding: E): Encoded<E>"],
+	"fs.StatsFs": { properties: { bsize: "Bytes", frsize: "Bytes" } },
+	"net.AddressInfo": { properties: { address: "IPv4 | IPv6", port: "Port" } },
+	"ImportMeta": { properties: { dirname: "AbsolutePath", filename: "AbsolutePath" } },
+	"perf_hooks.Performance": { properties: { timeOrigin: "EpochMilliseconds" } },
+	"perf_hooks.PerformanceEntry": { properties: { duration: "Milliseconds" } },
+	"perf_hooks.EventLoopUtilization": { properties: { idle: "Milliseconds", active: "Milliseconds" } },
+	"dns.SoaRecord": {
+		comment: "RFC 1035 counts SOA timers in seconds.",
+		properties: { refresh: "Seconds", retry: "Seconds", expire: "Seconds", minttl: "Seconds" },
 	},
-	"crypto.Decipher#update": {
-		only: ["node22"],
-		signatures: [
-			"<E extends BinaryEncoding>(data: NodeJS.ArrayBufferView, inputEncoding: undefined, outputEncoding: E): Encoded<E>",
-			"<E extends BinaryEncoding>(data: string, inputEncoding: Encoding | undefined, outputEncoding: E): Encoded<E>",
-		],
+	"tls.PeerCertificate": {
+		properties: {
+			fingerprint: "ColonHexFingerprint",
+			fingerprint256: "ColonHexFingerprint",
+			fingerprint512: "ColonHexFingerprint",
+		},
 	},
-	"crypto.Decipher#final": {
-		only: ["node22"],
-		signatures: ["<E extends BinaryEncoding>(outputEncoding: E): Encoded<E>"],
+	"sqlite.StatementResultingChanges": {
+		properties: { changes: "Integer | bigint", lastInsertRowid: "Integer | bigint" },
 	},
-	"worker_threads.CPUProfileHandle#stop": {
-		comment: "24 moved this to v8.",
-		only: ["node22"],
-		signatures: ["(): Promise<Json>"],
-	},
+	"util.CallSiteObject": { properties: { lineNumber: "OneBased", columnNumber: "OneBased" } },
 } satisfies Table;

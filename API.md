@@ -7,7 +7,7 @@ Every API that returns a brand, grouped by entry. Existing signatures are kept, 
 - [`es2025`](#es2025)
 - [`esnext`](#esnext)
 - [`dom`](#dom)
-- [`node22`, `node24`, `node26`](#node22-node24-node26)
+- [Node.js (`@all1ndev/branded-types-node`)](#nodejs-all1ndevbranded-types-node)
 
 ## Brands
 
@@ -143,9 +143,9 @@ Needs TypeScript 7.
 
 The global `setTimeout()` and `setInterval()` stay plain: in a project that also loads `@types/node`, they may be Node's, which return a `Timeout` object. `crypto.subtle.exportKey("jwk")` stays plain, in the DOM and in Node, because its original overload has a literal parameter. `URL.createObjectURL()` stays plain because it's a static method.
 
-## `node22`, `node24`, `node26`
+## Node.js (`@all1ndev/branded-types-node`)
 
-The same overloads for each Node version, except where noted. Both import names work: `fs` and `node:fs`, `path` and `node:path`, and so on.
+The [`@types/node` copy](packages/node/README.md) has these brands written in place, for `@types/node` 26. Both import names work: `fs` and `node:fs`, `path` and `node:path`, and so on. A branded overload replaces the original with the same parameters, and [some properties](packages/node/README.md#branded-properties) are branded on the types themselves.
 
 ### Paths
 
@@ -158,7 +158,7 @@ The same overloads for each Node version, except where noted. Both import names 
 | `sqlite` `DatabaseSync#location()`                                                                          | `AbsolutePath \| null`          |
 | `path.isAbsolute(p)`                                                                                        | Type guard: `p is AbsolutePath` |
 
-Given an `AbsolutePath`, these keep the brand: `path.join()`, `path.normalize()`, `path.dirname()`, `path.toNamespacedPath()`, `path.parse().dir` and `.root`, `fs.mkdtempSync()`, `fs.mkdirSync(…, { recursive: true })`, `fs/promises.mkdtemp()`, `fs/promises.mkdir(…, { recursive: true })`, and in `node24`+ `fs.mkdtempDisposableSync().path` and `fs/promises.mkdtempDisposable().path`. `path.posix` and `path.win32` get the same overloads.
+Given an `AbsolutePath`, these keep the brand: `path.join()`, `path.normalize()`, `path.dirname()`, `path.toNamespacedPath()`, `path.parse().dir` and `.root`, `fs.mkdtempSync()`, `fs.mkdirSync(…, { recursive: true })`, `fs/promises.mkdtemp()`, `fs/promises.mkdir(…, { recursive: true })`, `fs.mkdtempDisposableSync().path` and `fs/promises.mkdtempDisposable().path`. `path.posix` and `path.win32` get the same overloads.
 
 The fs path APIs are branded only with no encoding or a text one (`"utf8"`, `"latin1"`, `"ascii"`): `realpathSync(p, "hex")` is a hex string, not a path.
 
@@ -172,7 +172,7 @@ The fs path APIs are branded only with no encoding or a text one (`"utf8"`, `"la
 | `fs.statSync()`, `fs.lstatSync()`, `fs.fstatSync()`, `fs/promises.stat()`, `lstat()`, `FileHandle#stat()`: `.size`, `.blksize`       | `Bytes`                  |
 | The same stats: `.atimeMs`, `.mtimeMs`, `.ctimeMs`, `.birthtimeMs`                                                                   | `EpochMilliseconds`      |
 | The same stats: `.mode`, `.uid`, `.gid`                                                                                              | `FileMode`, `Uid`, `Gid` |
-| `fs.statfsSync()`, `fs/promises.statfs()`: `.bsize`, and `.frsize` in `node24`+                                                      | `Bytes`                  |
+| `fs.statfsSync()`, `fs/promises.statfs()`: `.bsize`, `.frsize`                                                                       | `Bytes`                  |
 | `fs.openAsBlob().size`, `buffer.resolveObjectURL().size`                                                                             | `Bytes`                  |
 | `process.umask()`                                                                                                                    | `FileMode`               |
 
@@ -190,14 +190,14 @@ Stats with `bigint: true` stay unbranded.
 | `KeyObject#export({ format: "pem" })`, `X509Certificate#toString()`, `#toJSON()`, `tls.getCACertificates()`                                                                                                                      | `Pem`, `Pem[]`                                   |
 | `KeyObject#export({ format: "jwk" })`: `.k`, `.n`, `.e`, `.d`, `.p`, `.q`, `.dp`, `.dq`, `.qi`, `.x`, `.y`                                                                                                                       | `Base64Url`                                      |
 | `X509Certificate#toLegacyObject()`, `TLSSocket#getCertificate()`: `.fingerprint`, `.fingerprint256`, `.fingerprint512`                                                                                                           | `ColonHexFingerprint`                            |
-| `TextDecoder#decode()`, `util.toUSVString()`, `Blob#text()`, `fetch()` responses' `text()`, and in `node24`+ `Blob#textStream()` chunks                                                                                          | `WellFormedString`                               |
+| `TextDecoder#decode()`, `util.toUSVString()`, `Blob#text()`, `fetch()` responses' `text()`, `Blob#textStream()` chunks                                                                                                           | `WellFormedString`                               |
 | `btoa()`                                                                                                                                                                                                                         | `Base64`                                         |
 | `atob()`                                                                                                                                                                                                                         | `WellFormedString`                               |
 | `child_process.execSync()`, `execFileSync()`, and `spawnSync()` `.stdout` / `.stderr`, with one of those encodings                                                                                                               | `Hex`, `Base64`, `Base64Url`, `WellFormedString` |
 | `querystring.escape()`                                                                                                                                                                                                           | `EncodedUriComponent`                            |
 | `URL#toString()`, `URL#toJSON()`, `url.format(url)` without options, `import.meta.resolve()`                                                                                                                                     | `AbsoluteUrl`                                    |
 | `URLSearchParams#toString()`                                                                                                                                                                                                     | `FormUrlEncoded`                                 |
-| `CPUProfileHandle#stop()` (`Worker#startCpuProfile()`), and in `node24`+ `v8.startCpuProfile().stop()`, `HeapProfileHandle#stop()`, in `node26` `v8.startHeapProfile().stop()`                                                   | `Json`                                           |
+| `v8.startCpuProfile().stop()`, `HeapProfileHandle#stop()`, `v8.startHeapProfile().stop()`                                                                                                                                        | `Json`                                           |
 
 `utf16le` and `ucs2` can decode to lone surrogates, so those stay plain. `crypto.generateKeyPairSync()` with PEM encodings stays plain because its original overloads have literal parameters, and `ECDH.convertKey()` because it's a static method. In Node, undici declares `text` as a property, so the global `Response` and `Request` stay plain and only `fetch()`'s result is branded.
 
@@ -209,7 +209,7 @@ Stats with `bigint: true` stay unbranded.
 | `perf_hooks` `performance.measure().duration`                                                                                                                                                                      | `Milliseconds`                         |
 | `perf_hooks` `performance.getEntries…()`, `PerformanceObserverEntryList#getEntries…()`, `PerformanceObserver#takeRecords()`: `.duration`, and `.startTime` of resource entries                                     | `Milliseconds`, `PerformanceTimestamp` |
 | The same with `"resource"`: `.transferSize`, `.encodedBodySize`, `.decodedBodySize`                                                                                                                                | `Bytes`                                |
-| `perf_hooks.eventLoopUtilization()`, `performance.eventLoopUtilization()`: `.idle`, `.active` (`node24`+)                                                                                                          | `Milliseconds`                         |
+| `perf_hooks.eventLoopUtilization()`, `performance.eventLoopUtilization()`: `.idle`, `.active`                                                                                                                      | `Milliseconds`                         |
 | `process.uptime()`, `os.uptime()`, `process.hrtime(time)[0]`                                                                                                                                                       | `Seconds`                              |
 | `process.hrtime(time)[1]`                                                                                                                                                                                          | `Nanoseconds`                          |
 | `os.cpus()[i].times` fields, `net.getDefaultAutoSelectFamilyAttemptTimeout()`                                                                                                                                      | `Milliseconds`                         |
@@ -230,33 +230,33 @@ Stats with `bigint: true` stay unbranded.
 
 | API                                                                                                                                                  | Returns             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `crypto.randomInt()`, `os.availableParallelism()`, `Buffer#readInt…()` / `readUInt…()`, `node26` `ffi.getInt8/16/32()`, `getUint8/16()`              | `SafeInteger`       |
-| `zlib.crc32()`, `v8.cachedDataVersionTag()`, `node26` `ffi.getUint32()`                                                                              | `Uint32`            |
-| `sqlite` `StatementSync#run()` and in `node24`+ `SQLTagStore#run()`: `.changes`, `.lastInsertRowid`                                                  | `Integer \| bigint` |
+| `crypto.randomInt()`, `os.availableParallelism()`, `Buffer#readInt…()` / `readUInt…()`, `ffi.getInt8/16/32()`, `getUint8/16()`                       | `SafeInteger`       |
+| `zlib.crc32()`, `v8.cachedDataVersionTag()`, `ffi.getUint32()`                                                                                       | `Uint32`            |
+| `sqlite` `StatementSync#run()` and `SQLTagStore#run()`: `.changes`, `.lastInsertRowid`                                                               | `Integer \| bigint` |
 | `tty.WriteStream#getWindowSize()`, `node:test` `callCount()`, `accessCount()`, `dgram.Socket#getSendQueueCount()`, the `number_of_…` heap statistics | `Integer`           |
 | `readline.Interface#getCursorPos()`, `module.SourceMap#findEntry()` line and column fields                                                           | `ZeroBased`         |
 | `module.SourceMap#findOrigin()`, `util.getCallSites()`: `.lineNumber`, `.columnNumber`                                                               | `OneBased`          |
-| `crypto.randomUUID()`, `crypto.webcrypto.randomUUID()`, global `crypto.randomUUID()`, and in `node24`+ `crypto.randomUUIDv7()`                       | `UUID`              |
+| `crypto.randomUUID()`, `crypto.webcrypto.randomUUID()`, global `crypto.randomUUID()`, `crypto.randomUUIDv7()`                                        | `UUID`              |
 | `os.userInfo().uid` / `.gid`                                                                                                                         | `Uid`, `Gid`        |
 | `async_hooks.executionAsyncId()`, `triggerAsyncId()`, `AsyncResource#asyncId()`, `AsyncResource#triggerAsyncId()`, `Timeout[Symbol.toPrimitive]()`   | `AsyncId`           |
-| `node26` `ffi.dlsym()`, `DynamicLibrary#getSymbol()`, `getSymbols()`, `registerCallback()`, `ffi.getRawPointer()`, `getCurrentEventLoop()`           | `Pointer`           |
+| `ffi.dlsym()`, `DynamicLibrary#getSymbol()`, `getSymbols()`, `registerCallback()`, `ffi.getRawPointer()`, `getCurrentEventLoop()`                    | `Pointer`           |
 
 ### Network
 
-| API                                                                                                                                                                                                    | Returns                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `net.isIPv4(s)`, `net.isIPv6(s)`                                                                                                                                                                       | Type guards: `s is IPv4`, `s is IPv6` |
-| `dns/promises.resolve4()`, `resolve6()`, `resolve(…, "A" \| "AAAA")`, and `Resolver` methods                                                                                                           | `IPv4[]`, `IPv6[]`                    |
-| `dns/promises.resolve4/6(…, { ttl: true })[i]`: `.address`, `.ttl`                                                                                                                                     | `IPv4`, `IPv6`, `Seconds`             |
-| `dns/promises.resolveSoa()`: `.refresh`, `.retry`, `.expire`, `.minttl`                                                                                                                                | `Seconds`                             |
-| `dns/promises.resolveSrv()[i].port`                                                                                                                                                                    | `Port`                                |
-| `dns/promises.lookup().address`                                                                                                                                                                        | `IPv4 \| IPv6`                        |
-| `os.networkInterfaces()[name][i]`: `.address`, `.netmask`                                                                                                                                              | `IPv4` or `IPv6`, by `family`         |
-| `os.networkInterfaces()[name][i]`: `.mac`, `.cidr`                                                                                                                                                     | `MacAddress`, `Cidr \| null`          |
-| `net.Server#address()`, `net.Socket#address()`, `dgram.Socket#address()`, `dgram.Socket#remoteAddress()`, and in `node24`+ `net.BoundSocket#address()`, `dgram.Socket#bindSync()`: `.address`, `.port` | `IPv4 \| IPv6`, `Port`                |
-| `X509Certificate#checkIP()`                                                                                                                                                                            | `IPv4 \| IPv6 \| undefined`           |
-| `OutgoingMessage#getHeaderNames()` (`ServerResponse`, `ClientRequest`)                                                                                                                                 | `LowercaseHeaderName[]`               |
-| `ClientRequest#getRawHeaderNames()`                                                                                                                                                                    | `HeaderName[]`                        |
-| `http.validateHeaderName(name)`                                                                                                                                                                        | Assertion: `name is HeaderName`       |
+| API                                                                                                                                                                                   | Returns                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `net.isIPv4(s)`, `net.isIPv6(s)`                                                                                                                                                      | Type guards: `s is IPv4`, `s is IPv6` |
+| `dns/promises.resolve4()`, `resolve6()`, `resolve(…, "A" \| "AAAA")`, and `Resolver` methods                                                                                          | `IPv4[]`, `IPv6[]`                    |
+| `dns/promises.resolve4/6(…, { ttl: true })[i]`: `.address`, `.ttl`                                                                                                                    | `IPv4`, `IPv6`, `Seconds`             |
+| `dns/promises.resolveSoa()`: `.refresh`, `.retry`, `.expire`, `.minttl`                                                                                                               | `Seconds`                             |
+| `dns/promises.resolveSrv()[i].port`                                                                                                                                                   | `Port`                                |
+| `dns/promises.lookup().address`                                                                                                                                                       | `IPv4 \| IPv6`                        |
+| `os.networkInterfaces()[name][i]`: `.address`, `.netmask`                                                                                                                             | `IPv4` or `IPv6`, by `family`         |
+| `os.networkInterfaces()[name][i]`: `.mac`, `.cidr`                                                                                                                                    | `MacAddress`, `Cidr \| null`          |
+| `net.Server#address()`, `net.Socket#address()`, `dgram.Socket#address()`, `dgram.Socket#remoteAddress()`, `net.BoundSocket#address()`, `dgram.Socket#bindSync()`: `.address`, `.port` | `IPv4 \| IPv6`, `Port`                |
+| `X509Certificate#checkIP()`                                                                                                                                                           | `IPv4 \| IPv6 \| undefined`           |
+| `OutgoingMessage#getHeaderNames()` (`ServerResponse`, `ClientRequest`)                                                                                                                | `LowercaseHeaderName[]`               |
+| `ClientRequest#getRawHeaderNames()`                                                                                                                                                   | `HeaderName[]`                        |
+| `http.validateHeaderName(name)`                                                                                                                                                       | Assertion: `name is HeaderName`       |
 
-`dns/promises.resolve(…, "SOA" \| "SRV")` and `TLSSocket#getPeerCertificate()` stay plain: their original overloads have literal parameters, which TypeScript always tries first. In `node26`, `node:vfs` methods are picked from `node:fs`, so they inherit its brands: `vfs.openSync()` returns a `FileDescriptor` that only that virtual file system accepts.
+`dns/promises.resolve(…, "SOA" \| "SRV")` and `TLSSocket#getPeerCertificate()` stay plain: their original overloads have literal parameters, which TypeScript always tries first. `node:vfs` methods are picked from `node:fs`, so they inherit its brands: `vfs.openSync()` returns a `FileDescriptor` that only that virtual file system accepts.

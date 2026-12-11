@@ -1,5 +1,6 @@
-// Brand types only. Built-in APIs return them once an augmentation entry is loaded:
-// "@all1ndev/branded-builtins/es2024", "/es2025", "/esnext", "/dom", "/node22", "/node24" or "/node26".
+// Brand types only. Built-in APIs return them once an augmentation entry is loaded
+// ("@all1ndev/branded-builtins/es2024", "/es2025", "/esnext" or "/dom"), or with
+// @all1ndev/branded-types-node installed as @types/node.
 
 // Not exported, so branded values can only come from the augmented APIs.
 declare const brand: unique symbol;

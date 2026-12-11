@@ -6,8 +6,6 @@ import { API } from "typescript/sync";
 
 const projects = [
 	"test/tsconfig.json",
-	"test/tsconfig.node24.json",
-	"test/tsconfig.node22.json",
 	"test/dom/tsconfig.json",
 	"test/es2024/tsconfig.json",
 	"test/esnext/tsconfig.json",

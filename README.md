@@ -32,26 +32,39 @@ In the spirit of [`@total-typescript/ts-reset`](https://github.com/total-typescr
 npm i -D @all1ndev/branded-builtins
 ```
 
+For Node.js, also install [`@all1ndev/branded-types-node`](packages/node/README.md) in place of `@types/node`: a copy of `@types/node` 26 with the brands written in. Point `@types/node` at it, and override it so that dependencies get the same copy:
+
+```json
+{
+	"devDependencies": {
+		"@all1ndev/branded-builtins": "^0.7.0",
+		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0"
+	},
+	"overrides": {
+		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0"
+	}
+}
+```
+
 A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
 
 ## Setup
 
-Add one ES entry matching your `lib`, plus one entry per host, to `tsconfig.json`:
+Add the ES entry matching your `lib` to `tsconfig.json`, and `/dom` if you use the DOM lib. With the copy installed, `node` loads the Node brands:
 
 ```json
 {
 	"compilerOptions": {
 		"lib": ["es2024"],
-		"types": ["node", "@all1ndev/branded-builtins/es2024", "@all1ndev/branded-builtins/node24"]
+		"types": ["node", "@all1ndev/branded-builtins/es2024"]
 	}
 }
 ```
 
-| Entry                           | Use when                          |
-| ------------------------------- | --------------------------------- |
-| `/es2024`, `/es2025`, `/esnext` | Your ES `lib`, see below.         |
-| `/dom`                          | You use `lib: ["dom"]`.           |
-| `/node22`, `/node24`, `/node26` | You use that `@types/node` major. |
+| Entry                           | Use when                  |
+| ------------------------------- | ------------------------- |
+| `/es2024`, `/es2025`, `/esnext` | Your ES `lib`, see below. |
+| `/dom`                          | You use `lib: ["dom"]`.   |
 
 A Node project that also loads the DOM lib should add `/dom` too, since `performance` and `crypto` then take DOM types. Keep `node` before the entries, as above: an overload declared later wins, so `node` after `/dom` would override its `btoa()` and `atob()`. The root entry only exports the brand types and changes nothing on its own.
 
@@ -83,24 +96,29 @@ See **[API.md](API.md)** for every branded API.
 
 ## How it works
 
-Each entry adds overloads to the built-in declarations through declaration merging. The added overloads take priority over the originals (see [Caveats](#caveats) for one exception), and every original signature stays, so plain arguments still type-check. Brands are erased at compile time.
+The ES and DOM entries add overloads to TypeScript's lib through declaration merging. The added overloads take priority over the originals (see [Caveats](#caveats) for one exception), and every original signature stays, so plain arguments still type-check.
+
+Declaration merging can't change a property's type, so the Node brands ship as a copy of `@types/node` with the types rewritten in place instead. A branded overload replaces the original with the same parameters, and properties such as `fs.Stats#size` and `import.meta.dirname` are branded too.
+
+Brands are erased at compile time.
 
 ## Caveats
 
 - **New brands can break inference.** `let p = path.resolve(x); p = "other"` stops compiling, because `p` is now an `AbsolutePath`.
 - **Arithmetic drops brands.** `performance.now() - start` is a plain `number`.
 - **Brands mark the unit, not validity.** `Date.parse("nope")` is still an `EpochMilliseconds` (`NaN`).
-- **An original overload with a literal parameter wins.** TypeScript tries overloads whose parameters are literal types first, in declaration order, so the original `dns.promises.resolve(host, "SOA")` and `tlsSocket.getPeerCertificate()` stay plain. Their siblings `resolveSoa()` and `getCertificate()` are branded.
+- **An original overload with a literal parameter wins.** TypeScript tries overloads whose parameters are literal types first, in declaration order, so the DOM's `crypto.subtle.exportKey("jwk")` stays plain. In Node, `dns.promises.resolve(host, "SOA")` and `tlsSocket.getPeerCertificate()` stay plain too; their siblings `resolveSoa()` and `getCertificate()` are branded.
 - **Values from the host's configuration are only as valid as that configuration.** Node doesn't check `HOME`, `TMPDIR` or `NODE_PATH`, so `os.homedir()`, `os.tmpdir()` and `require.resolve.paths()` can be relative when they are. A default `resolvedOptions().timeZone` or `.locale`, and `Temporal.Now.timeZoneId()`, follow `TZ` and `LANG`: an unset or invalid `TZ` gives `Etc/Unknown`, which `Intl` and Temporal reject, or `undefined`.
 - **`AbsolutePath` is absolute in the path flavor that made it.** `path.win32` on POSIX, or `path.posix` on Windows, gives paths the host's `path.isAbsolute()` rejects.
 - **Replacing a branded method takes the brand.** A stub, override or polyfill must return the branded type, `Date.now = () => 1234 as EpochMilliseconds`, and so must a mock typed from the method: `vi.spyOn(Date, "now").mockReturnValue(0 as EpochMilliseconds)`.
 - **Type predicates narrow through `every()` and `filter()`.** After `ids.every(Number.isInteger)`, `ids` is an `Integer[]` and won't take a plain number. An assertion such as `http.validateHeaderName()` must be called through a name with an explicit type, as TypeScript requires for every assertion function.
-- **Properties can't be branded.** Declaration merging can't change a property's type, so `process.pid`, `import.meta.dirname` and `performance.timeOrigin` stay plain. Fields are branded only on objects an API returns.
+- **Properties are branded only in Node.** In the DOM and the ES lib, declaration merging can't change a property's type, so fields are branded only on objects an API returns. The `@types/node` copy brands [some properties](packages/node/README.md#branded-properties) on the types themselves, so code that builds those objects, such as a fake `fs.Stats`, needs branded values.
+- **One `@types/node` per program.** A dependency that pins another `@types/node` gets its own copy unless the override above replaces it, and two copies in one program clash.
 
 ## Compatibility
 
 - TypeScript 7.1 or later (7.1.1-rc and up).
-- `@types/node` 22.20.0+, 24.19.0+ or 26.6.0+, with the matching entry.
+- Node.js types through `@all1ndev/branded-types-node`, a copy of `@types/node` 26.6.0 or later.
 - Both `fs` and `node:fs` style imports, in ES modules and CommonJS.
 
 ## Versioning

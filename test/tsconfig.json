@@ -1,7 +1,13 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"typeRoots": ["../node_modules/@types26"],
+		// packages/node as the program's @types/node, as an npm alias installs it.
+		"typeRoots": ["../packages"],
+		// What node_modules gives an installed copy: the brands and helpers it imports from its peer.
+		"paths": {
+			"@all1ndev/branded-builtins": ["../dist/index.d.ts"],
+			"@all1ndev/branded-builtins/node/types": ["../dist/node/types.d.ts"]
+		},
 		"lib": ["es2024"]
 	},
 	"include": [
@@ -9,7 +15,7 @@
 		"specifiers.mts",
 		"node26.mts",
 		"node24.mts",
-		"../dist/node26/index.d.ts",
+		"types-node.mts",
 		"../dist/es2024/index.d.ts"
 	]
 }

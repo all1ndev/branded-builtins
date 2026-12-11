@@ -1,7 +1,0 @@
-{
-	"extends": "../node26/tsconfig.json",
-	"compilerOptions": {
-		"typeRoots": ["../../node_modules/@types24"]
-	},
-	"include": ["index.ts"]
-}

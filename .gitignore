@@ -1,2 +1,5 @@
 node_modules
 dist
+# The @types/node copy is built by scripts/generate.mjs; only its README is written by hand.
+/packages/node/*
+!/packages/node/README.md

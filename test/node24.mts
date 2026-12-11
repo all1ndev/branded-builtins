@@ -1,4 +1,4 @@
-// APIs added in Node 24, checked against the node24 and node26 entries only.
+// APIs added in Node 24.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
