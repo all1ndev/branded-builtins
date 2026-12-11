@@ -3,28 +3,27 @@
 ```sh
 npm install
 npm test           # builds dist/, type-checks every test project, runs runtime checks
-npm run generate   # regenerates the augmentation files from brands/ and type-checks them
+npm run generate   # regenerates the augmentation files and the @types/node copy from brands/, and type-checks them
 ```
 
 ## Layout
 
-| Path                                     | What                                                                                      |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/index.ts`                           | The brand types (root entry)                                                              |
-| `brands/`                                | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into `src/` files |
-| `src/es2024`, `src/es2025`, `src/esnext` | ES lib augmentations (generated); each loads the one below                                |
-| `src/dom/index.ts`                       | DOM-only augmentations (generated)                                                        |
-| `src/shared/web.ts`                      | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom and node     |
-| `src/nodeNN/augmentations.ts`            | Everything one `@types/node` major gets (generated from `brands/node.mts`)                |
-| `src/nodeNN/index.ts`                    | One entry per `@types/node` major; loads its augmentations                                |
-| `src/node/types.ts`                      | Helper types for the node entries                                                         |
-| `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`     |
+| Path                                     | What                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/index.ts`                           | The brand types (root entry)                                                                    |
+| `brands/`                                | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into `src/` files       |
+| `src/es2024`, `src/es2025`, `src/esnext` | ES lib augmentations (generated); each loads the one below                                      |
+| `src/dom/index.ts`                       | DOM-only augmentations (generated)                                                              |
+| `src/shared/web.ts`                      | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom                    |
+| `src/node/types.ts`                      | Helper types the `@types/node` copy imports (`./node/types`)                                    |
+| `packages/node/`                         | `@all1ndev/branded-types-node`: `@types/node` 26 with every node and web brand in place (built) |
+| `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`           |
 
 Each folder has its own `tsconfig.json`, so editors check it against the right `lib` and `@types/node`.
 
 ## Brand tables
 
-Every `declare global` and `declare module` augmentation in `src/` is generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a generated file is out of date.
+Every `declare global` augmentation in `src/` and the `@types/node` copy in `packages/node` are generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a generated file in `src/` is out of date, and rebuilds the copy.
 
 Each key names an API as code reaches it:
 
@@ -37,14 +36,25 @@ Each key names an API as code reaches it:
 
 A key starts at the module with that name (`fs` finds `"fs"` or `"node:fs"`), else at the global; `globalThis.` skips modules, for a global like `process` that is also a module.
 
-An entry lists its branded `signatures` as they'd follow the API's name, or `returns` to copy every original overload with a returned type swapped for its branded alias. A `"// text"` line among the signatures becomes a comment above the next one, and `comment` goes above the group (above its interface or namespace when the entry is the first one there). A key can hold several entries with different `only` lists when versions need different text.
+An entry lists its branded `signatures` as they'd follow the API's name, or `returns` to copy every original overload with a returned type swapped for its branded alias. A key naming an interface or class (`fs.Stats`, `ImportMeta`) can instead list `properties`, each with its branded type; only the `@types/node` copy can use them. A `"// text"` line among the signatures becomes a comment above the next one, and `comment` goes above the group (above its interface or namespace when the entry is the first one there); the copy leaves both out. A key can hold several entries with different `only` lists when versions need different text.
 
-For every entry and target, the generator:
+### The augmentation entries
 
-- finds the original declarations in that target's lib or `@types/node`, and fails with the entry's name when the API is missing, so a table never creates a method upstream doesn't have,
-- writes the overloads in the module that declares the API (`"fs"` in 22 and 24, `"node:fs"` in 26), since augmenting a module that re-exports it would shadow the original overloads,
+`brands/es2024.mts` and up, `dom.mts` and `web.mts` become `src/` files. For every entry, the generator:
+
+- finds the original declarations in that target's lib, and fails with the entry's name when the API is missing, so a table never creates a method upstream doesn't have,
 - restates the original's last signature after the branded ones when their parameters differ, with `this: never` when the original has other overloads. TypeScript reads the last overload when a function is passed as a value or reflected with `ReturnType`, and `this: never` keeps calls off the copy. `test/overloads.mjs` checks the result,
 - imports every name the signatures use, as upstream's declaration sees it, and writes types upstream keeps private inline.
+
+### The `@types/node` copy
+
+`brands/node.mts` and `brands/web.mts` are written into a copy of `@types/node` 26 in `packages/node`, published as `@all1ndev/branded-types-node`:
+
+- `properties`: a declared property gets its type replaced; an inherited one (`Stats#size` comes from `StatsBase<T>`) is redeclared in the type's own interface. Brand only types that APIs return: code that builds these objects needs branded values.
+- `returns`: each matching overload gets its types swapped where it is, so calls pick the same overload as upstream.
+- `signatures`: the branded overloads go before the first original and replace originals with the same parameters. When that drops upstream's last signature, the matching branded one is repeated last. A kept first original gets a copy of upstream's doc comment.
+- A method the key's type inherits (the global `URL#toString` from `Object`, the global `TextDecoder#decode` from util's) is added to that type, as an augmentation adds it. The DOM lib declares some of these types too, and its plain members must still match their base.
+- Brands and helper types are written as `import("@all1ndev/branded-builtins")` and `import("@all1ndev/branded-builtins/node/types")`. Any other name means what it means where upstream declares the API, or the generator fails with the entry's name. `--check` type-checks the copy and fails when a property brand doesn't narrow the original type.
 
 ## Adding a brand
 
@@ -56,8 +66,13 @@ For every entry and target, the generator:
 
 ## Adding a Node version
 
-1. `npm i -D @typesNN/node@npm:@types/node@NN`
-2. Create `src/nodeNN/index.ts` like the other entries, and `src/nodeNN/tsconfig.json` with `typeRoots` pointing at `@typesNN`. Add the project to `scripts/build.sh`.
-3. Add the target to `scripts/generate.mjs` (and to the `web` target's configs) and run `npm run generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
-4. Add test projects for it to `scripts/test.sh`, and `@ts-expect-error` lines for any API the new version removed.
-5. Add the export to `package.json`, widen the `@types/node` peer range, and add the version to the CI matrix.
+The copy covers one `@types/node` major. To move it to a new one:
+
+1. `npm i -D @typesNN/node@npm:@types/node@NN`, and point the `types-node` target in `scripts/generate.mjs` (its `from` and `only`), `src/node/tsconfig.json` and `test/root/tsconfig.json` at it.
+2. Run `npm run generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
+3. Add tests for the new APIs, and `@ts-expect-error` lines for any API the new version removed.
+4. Update the `@types/node` peer range in `package.json`.
+
+## Publishing `@all1ndev/branded-types-node`
+
+`npm run build` writes the copy to `packages/node` from the installed `@types26/node`; only its README is committed. Its version is the `@types/node` version it copies, and it peers on the current version of this package, so publish this package first when both change. To publish a copy for a new `@types/node` release, update `@types26/node`, run `npm test`, then `npm publish packages/node`.

@@ -12,6 +12,12 @@ export type Entry = (
 			// with each one swapped for its branded alias.
 			returns: Record<string, string>;
 	  }
+	| {
+			// For a key naming an interface or class: each property's branded type, which replaces the
+			// declared one in the @types/node copy (packages/node). Augmentations can't retype a
+			// property, so the augmentation entries skip these.
+			properties: Record<string, string>;
+	  }
 ) & {
 	// Line comments above the group, or above its interface or namespace when the entry is the
 	// first one there.

@@ -20,11 +20,9 @@ jobs:
             # stable release satisfies it.
             - run: >-
                   npm install --no-save
-                  @types22/node@npm:@types/node@^22
-                  @types24/node@npm:@types/node@^24
                   @types26/node@npm:@types/node@latest
                   "typescript@>=7.1.1-rc"
             # Logs the installed versions. A new major is outside the devDependency ranges, which npm ls
             # reports as invalid, so its exit code is ignored.
-            - run: npm ls @types22/node @types24/node @types26/node typescript || true
+            - run: npm ls @types26/node typescript || true
             - run: npm test

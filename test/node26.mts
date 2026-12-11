@@ -1,4 +1,4 @@
-// APIs added in Node 26, checked against the node26 entry only.
+// APIs added in Node 26.
 import ffi from "node:ffi";
 import v8 from "node:v8";
 import type * as B from "@all1ndev/branded-builtins";

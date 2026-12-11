@@ -1,4 +1,4 @@
-// Helper types for the node entries, exported from the package only so declaration emit can name them.
+// Helper types for the @types/node copy in packages/node, which imports them from "./node/types".
 
 import type { LookupAddress, SoaRecord } from "node:dns";
 import type { Stats, StatsFs } from "node:fs";
@@ -45,8 +45,7 @@ export type BrandedStats = Stats & {
 	birthtimeMs: EpochMilliseconds;
 };
 
-// @types/node 22 has no `frsize`.
-export type BrandedStatsFs = StatsFs & { bsize: Bytes } & ("frsize" extends keyof StatsFs ? { frsize: Bytes } : {});
+export type BrandedStatsFs = StatsFs & { bsize: Bytes; frsize: Bytes };
 
 export type BrandedAddressInfo = AddressInfo & { address: IPv4 | IPv6; port: Port };
 export type BrandedLookupAddress = LookupAddress & { address: IPv4 | IPv6 };
