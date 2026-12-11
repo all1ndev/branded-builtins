@@ -1,4 +1,4 @@
-// Property brands, which augmentation can't add: only the @types/node copy in packages/branded-types-node has them.
+// Property brands: the @types/node copy in packages/branded-types-node writes them on the types themselves.
 import fs from "node:fs";
 import net from "node:net";
 import dns from "node:dns";

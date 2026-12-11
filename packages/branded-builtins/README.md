@@ -28,17 +28,29 @@ In the spirit of [`@total-typescript/ts-reset`](https://github.com/total-typescr
 
 ## Install
 
-```sh
-npm i -D @all1ndev/branded-builtins
-```
+This package holds the brand types. The brands themselves come with copies of the declarations you already load, each installed as an npm alias in place of the original:
 
-For Node.js, also install [`@all1ndev/branded-types-node`](../branded-types-node/README.md) in place of `@types/node`: a copy of `@types/node` 26 with the brands written in. Point `@types/node` at it, and override it so that dependencies get the same copy:
+- [`@all1ndev/branded-lib-*`](../branded-lib-es5/README.md) for JavaScript and the DOM: TypeScript's lib files with the brands written in, one package per lib, at the version of your TypeScript.
+- [`@all1ndev/branded-types-node`](../branded-types-node/README.md) for Node.js: `@types/node` 26 with the brands written in. Override it so that dependencies get the same copy.
+
+For `lib: ["es2024", "dom"]` and Node.js:
 
 ```json
 {
 	"devDependencies": {
 		"@all1ndev/branded-builtins": "^0.7.0",
-		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0"
+		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0",
+		"@typescript/lib-es5": "npm:@all1ndev/branded-lib-es5@7.1.1-rc",
+		"@typescript/lib-es2015": "npm:@all1ndev/branded-lib-es2015@7.1.1-rc",
+		"@typescript/lib-es2016": "npm:@all1ndev/branded-lib-es2016@7.1.1-rc",
+		"@typescript/lib-es2017": "npm:@all1ndev/branded-lib-es2017@7.1.1-rc",
+		"@typescript/lib-es2018": "npm:@all1ndev/branded-lib-es2018@7.1.1-rc",
+		"@typescript/lib-es2020": "npm:@all1ndev/branded-lib-es2020@7.1.1-rc",
+		"@typescript/lib-es2021": "npm:@all1ndev/branded-lib-es2021@7.1.1-rc",
+		"@typescript/lib-es2022": "npm:@all1ndev/branded-lib-es2022@7.1.1-rc",
+		"@typescript/lib-es2023": "npm:@all1ndev/branded-lib-es2023@7.1.1-rc",
+		"@typescript/lib-es2024": "npm:@all1ndev/branded-lib-es2024@7.1.1-rc",
+		"@typescript/lib-dom": "npm:@all1ndev/branded-lib-dom@7.1.1-rc"
 	},
 	"overrides": {
 		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0"
@@ -46,42 +58,23 @@ For Node.js, also install [`@all1ndev/branded-types-node`](../branded-types-node
 }
 ```
 
-A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
+The [lib copies' README](../branded-lib-es5/README.md#packages) lists the packages for each `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
 
 ## Setup
 
-Add the ES entry matching your `lib` to `tsconfig.json`, and `/dom` if you use the DOM lib. With the copy installed, `node` loads the Node brands:
+Turn on `libReplacement`, so that TypeScript loads the lib copies from `node_modules`. Nothing from this package goes in `tsconfig.json`:
 
 ```json
 {
 	"compilerOptions": {
-		"lib": ["es2024"],
-		"types": ["node", "@all1ndev/branded-builtins/es2024"]
+		"lib": ["es2024", "dom"],
+		"types": ["node"],
+		"libReplacement": true
 	}
 }
 ```
 
-| Entry                           | Use when                  |
-| ------------------------------- | ------------------------- |
-| `/es2024`, `/es2025`, `/esnext` | Your ES `lib`, see below. |
-| `/dom`                          | You use `lib: ["dom"]`.   |
-
-A Node project that also loads the DOM lib should add `/dom` too, since `performance` and `crypto` then take DOM types. Keep `node` before the entries, as above: an overload declared later wins, so `node` after `/dom` would override its `btoa()` and `atob()`. The root entry only exports the brand types and changes nothing on its own.
-
-Pick the ES entry for your `lib`, or for your `target` when `lib` isn't set:
-
-| Your `lib`          | ES entry      |
-| ------------------- | ------------- |
-| `es2024`            | `/es2024`     |
-| `es2025`            | `/es2025`     |
-| `esnext`            | `/esnext`     |
-| Older than `es2024` | Not supported |
-
-Each entry includes the ones below it. Never pick an entry above your `lib`: it can declare methods your runtime lacks.
-
-### Instead of the entries: the lib copies
-
-On TypeScript 7.1, you can install [`@all1ndev/branded-lib-*`](../branded-lib-es5/README.md) instead of the ES and DOM entries: copies of TypeScript's lib files with the same brands written in place, which TypeScript loads with `libReplacement`. They need one npm alias per lib and an update with every TypeScript minor, and in return a branded overload replaces its original instead of joining it.
+Every `lib` from `es2024` up is supported; older ones are not.
 
 ## Brands
 
@@ -100,9 +93,7 @@ See **[API.md](API.md)** for every branded API.
 
 ## How it works
 
-The ES and DOM entries add overloads to TypeScript's lib through declaration merging. The added overloads take priority over the originals (see [Caveats](#caveats) for one exception), and every original signature stays, so plain arguments still type-check.
-
-Declaration merging can't change a property's type, so the Node brands ship as a copy of `@types/node` with the types rewritten in place instead, and the [lib copies](../branded-lib-es5/README.md) do the same for the ES and DOM brands. A branded overload replaces the original with the same parameters, and properties such as `fs.Stats#size` and `import.meta.dirname` are branded too.
+The brands are written into copies of the declarations TypeScript already loads: its lib files for the ES and DOM brands, and `@types/node` for the Node ones. A branded overload goes before the originals, so calls try it first (see [Caveats](#caveats) for one exception), and replaces the original with the same parameters. Every other original signature stays, so plain arguments still type-check. In the `@types/node` copy, properties such as `fs.Stats#size` and `import.meta.dirname` are branded too.
 
 Brands are erased at compile time.
 
@@ -116,14 +107,15 @@ Brands are erased at compile time.
 - **`AbsolutePath` is absolute in the path flavor that made it.** `path.win32` on POSIX, or `path.posix` on Windows, gives paths the host's `path.isAbsolute()` rejects.
 - **Replacing a branded method takes the brand.** A stub, override or polyfill must return the branded type, `Date.now = () => 1234 as EpochMilliseconds`, and so must a mock typed from the method: `vi.spyOn(Date, "now").mockReturnValue(0 as EpochMilliseconds)`.
 - **Type predicates narrow through `every()` and `filter()`.** After `ids.every(Number.isInteger)`, `ids` is an `Integer[]` and won't take a plain number. An assertion such as `http.validateHeaderName()` must be called through a name with an explicit type, as TypeScript requires for every assertion function.
-- **Properties are branded only in Node.** In the DOM and the ES lib, declaration merging can't change a property's type, so fields are branded only on objects an API returns. The `@types/node` copy brands [some properties](../branded-types-node/README.md#branded-properties) on the types themselves, so code that builds those objects, such as a fake `fs.Stats`, needs branded values.
+- **Properties are branded only in Node.** In the DOM and the ES lib, fields are branded only on objects an API returns. The `@types/node` copy brands [some properties](../branded-types-node/README.md#branded-properties) on the types themselves, so code that builds those objects, such as a fake `fs.Stats`, needs branded values.
+- **One TypeScript minor per lib copy.** Lib files change between TypeScript minors, so update the `@all1ndev/branded-lib-*` aliases with TypeScript.
 - **One `@types/node` per program.** A dependency that pins another `@types/node` gets its own copy unless the override above replaces it, and two copies in one program clash.
 
 ## Compatibility
 
 - TypeScript 7.1 or later (7.1.1-rc and up).
 - Node.js types through `@all1ndev/branded-types-node`, a copy of `@types/node` 26.6.0 or later.
-- The lib copies, `@all1ndev/branded-lib-*`, for the TypeScript minor they copy.
+- ES and DOM types through `@all1ndev/branded-lib-*`, copies of the lib files of the TypeScript minor they're versioned after, for a `lib` of `es2024` or later.
 - Both `fs` and `node:fs` style imports, in ES modules and CommonJS.
 
 ## Versioning

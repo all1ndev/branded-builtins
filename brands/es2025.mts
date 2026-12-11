@@ -1,10 +1,6 @@
 import type { Table } from "./types.mts";
 
-export const header = `
-/// <reference path="../es2024/index.ts" preserve="true" />
-
-// Augmentations for APIs added in TypeScript's "es2025" lib.
-`;
+// APIs added in TypeScript's "es2025" lib, written into the lib copies.
 
 export default {
 	"RegExp.escape": { signatures: ["(string: string): RegExpSource"] },

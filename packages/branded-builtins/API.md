@@ -1,8 +1,6 @@
 # API reference
 
-Every API that returns a brand, grouped by entry. Existing signatures are kept, so plain arguments work as before. Callback APIs are not branded; use the promise versions.
-
-The [lib copies](../branded-lib-es5/README.md) brand every API the `es2024`, `es2025`, `esnext` and `dom` sections list, in the lib file that declares it.
+Every API that returns a brand, grouped by the TypeScript lib or package that declares it. The [lib copies](../branded-lib-es5/README.md) brand the `es2024`, `es2025`, `esnext` and `dom` sections, and the [`@types/node` copy](../branded-types-node/README.md) the Node.js one. Other signatures are kept, so plain arguments work as before. Callback APIs are not branded; use the promise versions.
 
 - [Brands](#brands)
 - [`es2024`](#es2024)
@@ -13,7 +11,7 @@ The [lib copies](../branded-lib-es5/README.md) brand every API the `es2024`, `es
 
 ## Brands
 
-All brands are exported from the root entry: `import type { AbsolutePath } from "@all1ndev/branded-builtins"`.
+All brands are exported from the package root: `import type { AbsolutePath } from "@all1ndev/branded-builtins"`.
 
 | Group     | Brand                                                                                | Meaning                                                                   |
 | --------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
@@ -59,7 +57,7 @@ All brands are exported from the root entry: `import type { AbsolutePath } from 
 
 ## `es2024`
 
-Also loaded by `es2025` and `esnext`.
+APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 | API                                                                                                                                                             | Returns                                              |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -86,13 +84,13 @@ Also loaded by `es2025` and `esnext`.
 | `Array#indexOf()`, `lastIndexOf()`, `findIndex()`, `findLastIndex()`, `push()`, `unshift()`, and the same search methods on `ReadonlyArray`                     | `SafeInteger`                                        |
 | `String#indexOf()`, `lastIndexOf()`, `search()` with a string or `RegExp`, `codePointAt()`                                                                      | `SafeInteger` (`\| undefined` for `codePointAt()`)   |
 
-The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which can't be augmented. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
+The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which a brand table can't name. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
 
 `Date.parse()`, `Date#getTime()` and the setters return `NaN` for an invalid date, `Date#toUTCString()` returns `"Invalid Date"`, and `Date#toJSON()` returns `null`: the brand marks the unit or format, not validity. `Date#toISOString()` throws instead, so its brand always holds.
 
 ## `es2025`
 
-Also loaded by `esnext`.
+With a `lib` of `es2025` or later.
 
 | API                                            | Returns        |
 | ---------------------------------------------- | -------------- |
@@ -101,7 +99,7 @@ Also loaded by `esnext`.
 
 ## `esnext`
 
-Needs TypeScript 7.
+With `lib: ["esnext"]`.
 
 | API                                                                                                                                   | Returns                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -116,6 +114,8 @@ Needs TypeScript 7.
 `toString()` with options stays plain, since options can drop the offset, time zone or seconds.
 
 ## `dom`
+
+With `lib: ["dom"]`.
 
 | API                                                                                                                                                                                         | Returns                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

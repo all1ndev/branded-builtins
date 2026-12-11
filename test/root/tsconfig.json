@@ -1,8 +1,9 @@
 {
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
-		// Upstream @types/node: the root entry alone must leave every API plain.
-		"typeRoots": ["../../node_modules/@types26"]
+		// Upstream @types/node and lib files: the root entry alone must leave every API plain.
+		"typeRoots": ["../../node_modules/@types26"],
+		"libReplacement": false
 	},
 	"include": ["index.mts"]
 }

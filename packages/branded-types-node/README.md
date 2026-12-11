@@ -32,13 +32,14 @@ Install it in place of `@types/node`, as an npm alias, next to `@all1ndev/brande
 }
 ```
 
-`"types": ["node"]` now loads this copy. Add the ES entry for your `lib`, and `/dom` if you load the DOM lib:
+`"types": ["node"]` now loads this copy. For the ES and DOM brands, install the [lib copies](https://github.com/all1ndev/branded-builtins/tree/main/packages/branded-lib-es5#readme) too and turn on `libReplacement`:
 
 ```json
 {
 	"compilerOptions": {
 		"lib": ["es2024"],
-		"types": ["node", "@all1ndev/branded-builtins/es2024"]
+		"types": ["node"],
+		"libReplacement": true
 	}
 }
 ```

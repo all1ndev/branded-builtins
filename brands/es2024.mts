@@ -1,9 +1,6 @@
 import type { Table } from "./types.mts";
 
-export const header = `
-// Augmentations for APIs in TypeScript's "es2024" lib and below, the ES level Node 22
-// supports. Needs no host types.
-`;
+// APIs in TypeScript's "es2024" lib and below, written into the lib copies.
 
 export const prelude = `
 // The primitive under a brand. Unbranded types, literal unions included, stay as they are.
@@ -159,7 +156,7 @@ export default {
 	"Intl.ListFormat#resolvedOptions": { signatures: ["(): ResolvedListFormatOptions & { locale: LanguageTag }"] },
 	"Intl.Segmenter#resolvedOptions": { signatures: ["(): ResolvedSegmenterOptions & { locale: LanguageTag }"] },
 	"Intl.DateTimeFormat.supportedLocalesOf": {
-		comment: "The other formatters' constructors are anonymous types, which can't be augmented.",
+		comment: "The other formatters' constructors are anonymous types, which a key can't name.",
 		signatures: ["(locales: LocalesArgument, options?: DateTimeFormatOptions): LanguageTag[]"],
 	},
 	"Intl.Collator.supportedLocalesOf": {

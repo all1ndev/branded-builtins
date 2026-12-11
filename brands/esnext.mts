@@ -1,10 +1,6 @@
 import type { Table } from "./types.mts";
 
-export const header = `
-/// <reference path="../es2025/index.ts" preserve="true" />
-
-// Augmentations for APIs added in TypeScript's "esnext" lib.
-`;
+// APIs added in TypeScript's "esnext" lib, written into the lib copies.
 
 export const prelude = `
 type TotalOf<T extends Temporal.TimeUnit> =

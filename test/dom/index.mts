@@ -1,4 +1,4 @@
-// The dom entry on its own: the DOM lib, no @types/node.
+// The DOM lib copy, no @types/node.
 import type * as B from "@all1ndev/branded-builtins";
 
 declare const raw: string;

@@ -7,7 +7,6 @@
 		"types",
 		"branded-types",
 		"nominal-types",
-		"declaration-merging",
 		"ts-reset",
 		"node",
 		"dom"
@@ -26,18 +25,6 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts"
-		},
-		"./es2024": {
-			"types": "./dist/es2024/index.d.ts"
-		},
-		"./es2025": {
-			"types": "./dist/es2025/index.d.ts"
-		},
-		"./esnext": {
-			"types": "./dist/esnext/index.d.ts"
-		},
-		"./dom": {
-			"types": "./dist/dom/index.d.ts"
 		},
 		"./node/types": {
 			"types": "./dist/node/types.d.ts"

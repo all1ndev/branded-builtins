@@ -1,8 +1,7 @@
-// Brand types only. Built-in APIs return them once an augmentation entry is loaded
-// ("@all1ndev/branded-builtins/es2024", "/es2025", "/esnext" or "/dom"), or with
-// @all1ndev/branded-types-node installed as @types/node.
+// Brand types only. Built-in APIs return them with the lib copies (@all1ndev/branded-lib-*)
+// installed as @typescript/lib-*, and @all1ndev/branded-types-node installed as @types/node.
 
-// Not exported, so branded values can only come from the augmented APIs.
+// Not exported, so branded values can only come from the branded APIs.
 declare const brand: unique symbol;
 
 // A map of tags rather than a single tag, so brands can stack: a SafeInteger is also an Integer.

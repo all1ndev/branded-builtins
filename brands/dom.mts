@@ -1,16 +1,11 @@
 import type { Table } from "./types.mts";
 
-export const header = `
-/// <reference path="../shared/web.ts" preserve="true" />
-
-// Augmentations for APIs in TypeScript's "dom" lib.
-`;
+// APIs in TypeScript's "dom" lib, written into the lib copies.
 
 export const prelude = `
-// Exported only so declaration emit can name them.
 // A mark's start time is whatever number its caller passed, so only resource entries brand it.
-export type BrandedPerformanceEntry = PerformanceEntry & { readonly duration: Milliseconds };
-export type BrandedPerformanceResourceTiming = PerformanceResourceTiming &
+type BrandedPerformanceEntry = PerformanceEntry & { readonly duration: Milliseconds };
+type BrandedPerformanceResourceTiming = PerformanceResourceTiming &
 	BrandedPerformanceEntry & {
 		readonly startTime: PerformanceTimestamp;
 		readonly transferSize: Bytes;
