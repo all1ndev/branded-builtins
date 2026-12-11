@@ -1,0 +1,58 @@
+import type { Table } from "./types.mts";
+
+export const header = `
+/// <reference path="../es2025/index.ts" preserve="true" />
+
+// Augmentations for APIs added in TypeScript's "esnext" lib.
+`;
+
+export const prelude = `
+type TotalOf<T extends Temporal.TimeUnit> =
+	Temporal.PluralizeUnit<T> | (Temporal.DurationTotalOptions & { unit: Temporal.PluralizeUnit<T> });
+`;
+
+const iso = (brand: string) => ({ signatures: [`(): ${brand}`] });
+const total = (unit: string, brand: string) => `(totalOf: TotalOf<"${unit}">): ${brand}`;
+
+export default {
+	"Uint8Array#toBase64": {
+		signatures: [
+			'// "base64" is the default alphabet.',
+			'(options?: { alphabet?: "base64" | undefined; omitPadding?: boolean | undefined }): Base64',
+			'(options: { alphabet: "base64url"; omitPadding?: boolean | undefined }): Base64Url',
+		],
+	},
+	"Uint8Array#toHex": { signatures: ["(): Hex"] },
+
+	"Intl.Locale#getTimeZones": { signatures: ["(): TimeZoneId[] | undefined"] },
+
+	"Temporal.PlainDate#toString": {
+		comment: [
+			"Options can drop the offset, time zone or seconds, so only the plain calls are branded. Each original",
+			"is restated last, as es2024/index.ts explains for Math.floor.",
+		].join("\n"),
+		...iso("IsoDate"),
+	},
+	"Temporal.PlainDate#toJSON": iso("IsoDate"),
+	"Temporal.PlainTime#toString": iso("IsoTime"),
+	"Temporal.PlainTime#toJSON": iso("IsoTime"),
+	"Temporal.PlainDateTime#toString": iso("IsoDateTime"),
+	"Temporal.PlainDateTime#toJSON": iso("IsoDateTime"),
+	"Temporal.ZonedDateTime#toString": iso("IsoZonedDateTime"),
+	"Temporal.ZonedDateTime#toJSON": iso("IsoZonedDateTime"),
+	"Temporal.Instant#toString": iso("IsoInstant"),
+	"Temporal.Instant#toJSON": iso("IsoInstant"),
+	"Temporal.Duration#toString": iso("IsoDuration"),
+	"Temporal.Duration#toJSON": iso("IsoDuration"),
+	"Temporal.Duration#total": {
+		signatures: [
+			total("hour", "Hours"),
+			total("minute", "Minutes"),
+			total("second", "Seconds"),
+			total("millisecond", "Milliseconds"),
+			total("microsecond", "Microseconds"),
+			total("nanosecond", "Nanoseconds"),
+		],
+	},
+	"Temporal.Now.timeZoneId": { signatures: ["(): TimeZoneId"] },
+} satisfies Table;

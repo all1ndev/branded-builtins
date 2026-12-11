@@ -22,6 +22,20 @@ const root = path.resolve(import.meta.dirname, "..");
 const nodeHelpers = ["src/node/types.ts"];
 const targets = [
 	{ name: "es2024", table: "brands/es2024.mts", config: "src/es2024/tsconfig.json", out: "src/es2024/index.ts" },
+	{ name: "es2025", table: "brands/es2025.mts", config: "src/es2025/tsconfig.json", out: "src/es2025/index.ts" },
+	{ name: "dom", table: "brands/dom.mts", config: "src/dom/tsconfig.json", out: "src/dom/index.ts" },
+	{ name: "esnext", table: "brands/esnext.mts", config: "src/esnext/tsconfig.json", out: "src/esnext/index.ts" },
+	{
+		name: "web",
+		table: "brands/web.mts",
+		config: [
+			"src/shared/tsconfig.json",
+			"src/node22/tsconfig.json",
+			"src/node24/tsconfig.json",
+			"src/node26/tsconfig.json",
+		],
+		out: "src/shared/web.ts",
+	},
 	{
 		name: "node22",
 		table: "brands/node.mts",
@@ -138,7 +152,9 @@ const placeOf = (node) => {
 	const namespaces = [];
 	for (let n = node.parent; n; n = n.parent) {
 		if (is.isModuleDeclaration(n) && is.isStringLiteral(n.name)) return { block: n.name.text, namespaces };
-		if (is.isModuleDeclaration(n) && n.name.text !== "global") namespaces.unshift(n.name.text);
+		// `global { }` inside a module, as @types/node declares its globals.
+		if (is.isModuleDeclaration(n) && n.name.text === "global") return { block: "global", namespaces };
+		if (is.isModuleDeclaration(n)) namespaces.unshift(n.name.text);
 	}
 	return { block: "global", namespaces };
 };
@@ -151,7 +167,10 @@ const ambientModule = (checker, name) => {
 };
 
 const isSignature = (node) =>
-	is.isFunctionDeclaration(node) || is.isMethodSignatureDeclaration(node) || is.isCallSignatureDeclaration(node);
+	is.isFunctionDeclaration(node) ||
+	is.isMethodSignatureDeclaration(node) ||
+	is.isMethodDeclaration(node) ||
+	is.isCallSignatureDeclaration(node);
 
 // A signature's text after its name, with type names swapped and `this: never` added on request.
 const signatureText = (decl, { swap = {}, thisNever = false } = {}) => {
@@ -212,8 +231,16 @@ const locate = ({ checker, scope }, key, target, ours) => {
 		if (!(type.flags & SymbolFlags.Interface)) fail(key, target, `${symbol.name}'s type is not an interface`);
 		return type;
 	};
+	// A member the interface declares or inherits, like the global URL's toString from the "url"
+	// module's URL class in @types/node.
 	const method = (type, name) => {
-		const member = type.getMembers().get(name);
+		const declared = checker.getDeclaredTypeOfSymbol(type);
+		// A computed name like "[Symbol.iterator]" is found by its declarations' text.
+		const member = name.startsWith("[")
+			? checker
+					.getPropertiesOfType(declared)
+					.find((p) => declarationsOf(p).some((d) => d.name?.getText() === name))
+			: checker.getPropertyOfType(declared, name);
 		if (!member) fail(key, target, `${type.name} has no member named ${name}`);
 		const declarations = pick(declarationsOf(member)).filter(isSignature);
 		return { kind: "method", interface: type, name, declarations };
@@ -258,8 +285,28 @@ const locate = ({ checker, scope }, key, target, ours) => {
 	fail(key, target, "is neither a function nor a constant");
 };
 
+// A target can list several configs when one file serves several hosts, like src/shared/web.ts for
+// the DOM lib and every @types/node. Each must produce the same file.
 const generate = async (target) => {
-	const config = loadConfig(target.config);
+	const configs = [target.config].flat();
+	const results = [];
+	for (const config of configs) {
+		const name = configs.length > 1 ? `${target.name} (${config})` : target.name;
+		results.push(await generateWith({ ...target, name }, config));
+	}
+	const differing = results.find((r) => r.text !== results[0].text);
+	if (differing) {
+		const [a, b] = [results[0], differing].map((r) => r.text.split("\n"));
+		const line = a.findIndex((l, i) => l !== b[i]);
+		throw new EntryError(
+			`${target.name}: ${configs[0]} and ${differing.configFile} give different output at line ${line + 1}:\n  ${a[line]}\n  ${b[line]}`,
+		);
+	}
+	return { ...results[0], configs: results.map((r) => r.config) };
+};
+
+const generateWith = async (target, configFile) => {
+	const config = loadConfig(configFile);
 	// Only the lib and @types/node, without this package's augmentations.
 	const project = createProject([], config.options);
 	const { checker, scope } = project;
@@ -423,7 +470,8 @@ const generate = async (target) => {
 		text += `\n${block === "global" ? "declare global" : `declare module "${block}"`} {\n${render(n, true)}\n}\n`;
 	if (!imports.size && !/^\s*(import|export)\b/m.test(prelude)) text += "\nexport {};\n";
 	const options = await prettier.resolveConfig(outFile);
-	return { outFile, config, groups, text: await prettier.format(text, { ...options, filepath: outFile }) };
+	const formatted = await prettier.format(text, { ...options, filepath: outFile });
+	return { outFile, config, configFile, groups, text: formatted };
 };
 
 const globalSymbol = (checker, scope, name) =>
@@ -447,7 +495,8 @@ const interfaceTypeParameters = (key, target, symbol) => {
 };
 
 // Type-checks a generated file on its own against the target's lib and @types/node.
-const check = ({ outFile, config }) => {
+const check = ({ outFile, configs }) => configs.map((config) => checkWith(outFile, config)).every(Boolean);
+const checkWith = (outFile, config) => {
 	const options = {
 		...config.options,
 		noEmit: true,
@@ -469,7 +518,9 @@ const check = ({ outFile, config }) => {
 };
 
 // Compares each generated group with the declarations src/ has for the same API.
-const compare = (target, { groups, config }) => {
+const compare = (target, { groups, configs }) =>
+	configs.map((config) => compareWith(target, groups, config)).every(Boolean);
+const compareWith = (target, groups, config) => {
 	const project = createProject(config.fileNames, config.options);
 	const ours = (file) => file.fileName.includes("/src/");
 	let same = true;
