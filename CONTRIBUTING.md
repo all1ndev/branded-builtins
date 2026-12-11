@@ -2,7 +2,7 @@
 
 ```sh
 npm install
-npm test   # builds dist/, type-checks every test project with TypeScript 7 and 5, runs runtime checks
+npm test   # builds dist/, type-checks every test project, runs runtime checks
 ```
 
 ## Layout
@@ -49,4 +49,4 @@ For the es2024 entry, add a table entry to `brands/es2024.mts` instead of steps 
 2. Create `src/nodeNN/index.ts` that loads `src/node/globals.ts` and `src/node/modules.ts`, plus its new APIs. The shared files always follow the newest version: if it changes or removes an API, update the shared overload and give the older entries their own copy of the old one.
 3. Add `src/nodeNN/tsconfig.json` with `typeRoots` pointing at `@typesNN`, and the project to `scripts/build.sh`.
 4. Add test projects for it to `scripts/test.sh`, and `@ts-expect-error` lines for any API the new version removed.
-5. Add the export and its `typesVersions` entry to `package.json`, widen the `@types/node` peer range, and add the version to the CI matrix.
+5. Add the export to `package.json`, widen the `@types/node` peer range, and add the version to the CI matrix.

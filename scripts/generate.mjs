@@ -6,13 +6,16 @@
 // `this: never` when the original has several overloads), and imports every name they use.
 //
 // Usage: node scripts/generate.mjs [--check] [--compare] [--verify] [target...]
-//   --check    type-check each generated file against its target (TypeScript 5.9)
+//   --check    type-check each generated file against its target
 //   --compare  compare each generated group with the declarations src/ has for the same API
 //   --verify   write nothing; fail when a checked-in generated file differs from the output
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import * as prettier from "prettier";
-import ts from "typescript5";
+import { SyntaxKind } from "typescript/ast";
+import * as is from "typescript/ast/is";
+import { API, formatDiagnostics, SymbolFlags } from "typescript/sync";
 
 const root = path.resolve(import.meta.dirname, "..");
 // Targets whose output is under generated/ are prototypes: written there and not verified.
@@ -53,18 +56,31 @@ const fail = (key, target, message) => {
 	throw new EntryError(`${target}: ${key}: ${message}`);
 };
 
-const parse = (text) => ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
-const printer = ts.createPrinter({ removeComments: true });
-const print = (node) => printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile()).replace(/\s+/g, " ");
+const api = new API({ cwd: root });
+// A program needs a root file to load anything, so one that only wants the lib and @types/node gets
+// an empty one. It also serves as the location for looking up globals.
+const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "generate-")), "empty.ts");
+fs.writeFileSync(empty, "");
+const createProject = (rootFiles, options) => {
+	const project = api
+		.createSnapshot({ createPrograms: [{ rootFiles: [empty, ...rootFiles], compilerOptions: options }] })
+		.getProjects()[0];
+	return { program: project.program, checker: project.checker, scope: project.program.getSourceFile(empty) };
+};
+const declarationsOf = (symbol) => symbol.declarations.map((handle) => handle.resolve());
+
+const parse = (text) => api.createSourceFile("x.ts", text).sourceFile;
+const print = (node) => api.printer.printNode(node).replace(/\s+/g, " ");
+const withoutComments = (text) => text.replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, "");
 // One spelling per signature, so hand-written and generated text compare equal when they mean the
 // same declaration.
 const canonical = (signature) =>
-	print(parse(`declare function f${signature};`).statements[0])
+	print(parse(`declare function f${withoutComments(signature)};`).statements[0])
 		.replace(/;? }/g, " }")
 		.replace(/, \)/g, ")");
 // What decides whether a signature restates another: its type parameters and parameters.
 const parametersKey = (signature) => {
-	const decl = parse(`declare function f${signature};`).statements[0];
+	const decl = parse(`declare function f${withoutComments(signature)};`).statements[0];
 	return [...(decl.typeParameters ?? []), ...decl.parameters].map(print).join(", ");
 };
 
@@ -72,33 +88,28 @@ const exportedNames = (file) => {
 	const source = parse(fs.readFileSync(path.join(root, file), "utf8"));
 	const names = new Set();
 	for (const statement of source.statements) {
-		if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause))
+		if (is.isExportDeclaration(statement) && statement.exportClause && is.isNamedExports(statement.exportClause))
 			for (const element of statement.exportClause.elements) names.add(element.name.text);
-		else if (statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) && statement.name)
+		else if (statement.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword) && statement.name)
 			names.add(statement.name.text);
 	}
 	return names;
 };
 
-const loadConfig = (file) =>
-	ts.getParsedCommandLineOfConfigFile(
-		path.join(root, file),
-		{},
-		{ ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} },
-	);
+const loadConfig = (file) => api.parseConfigFile(path.join(root, file));
 
 // Root identifiers of every type reference in a node, which are the names it needs in scope.
 const referencedNames = (node) => {
 	const names = [];
 	const visit = (n) => {
 		let name;
-		if (ts.isTypeReferenceNode(n)) name = n.typeName;
-		else if (ts.isExpressionWithTypeArguments(n)) name = n.expression;
-		else if (ts.isTypeQueryNode(n)) name = n.exprName;
-		while (name && (ts.isQualifiedName(name) || ts.isPropertyAccessExpression(name)))
-			name = ts.isQualifiedName(name) ? name.left : name.expression;
-		if (name && ts.isIdentifier(name)) names.push(name);
-		ts.forEachChild(n, visit);
+		if (is.isTypeReferenceNode(n)) name = n.typeName;
+		else if (is.isExpressionWithTypeArguments(n)) name = n.expression;
+		else if (is.isTypeQueryNode(n)) name = n.exprName;
+		while (name && (is.isQualifiedName(name) || is.isPropertyAccessExpression(name)))
+			name = is.isQualifiedName(name) ? name.left : name.expression;
+		if (name && is.isIdentifier(name)) names.push(name);
+		n.forEachChild(visit);
 	};
 	visit(node);
 	return names;
@@ -107,12 +118,12 @@ const referencedNames = (node) => {
 const isLocalTypeParameter = (id) => {
 	for (let n = id.parent; n; n = n.parent) {
 		if (n.typeParameters?.some((p) => p.name.text === id.text)) return true;
-		if (ts.isMappedTypeNode(n) && n.typeParameter.name.text === id.text) return true;
-		if (ts.isConditionalTypeNode(n)) {
+		if (is.isMappedTypeNode(n) && n.typeParameter.name.text === id.text) return true;
+		if (is.isConditionalTypeNode(n)) {
 			let found = false;
 			const visit = (c) => {
-				if (ts.isInferTypeNode(c) && c.typeParameter.name.text === id.text) found = true;
-				else ts.forEachChild(c, visit);
+				if (is.isInferTypeNode(c) && c.typeParameter.name.text === id.text) found = true;
+				else c.forEachChild(visit);
 			};
 			visit(n.extendsType);
 			if (found) return true;
@@ -126,21 +137,21 @@ const isLocalTypeParameter = (id) => {
 const placeOf = (node) => {
 	const namespaces = [];
 	for (let n = node.parent; n; n = n.parent) {
-		if (ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name)) return { block: n.name.text, namespaces };
-		if (ts.isModuleDeclaration(n) && n.name.text !== "global") namespaces.unshift(n.name.text);
+		if (is.isModuleDeclaration(n) && is.isStringLiteral(n.name)) return { block: n.name.text, namespaces };
+		if (is.isModuleDeclaration(n) && n.name.text !== "global") namespaces.unshift(n.name.text);
 	}
 	return { block: "global", namespaces };
 };
 
-// getAmbientModules returns each module as declared upstream; its merged symbol, which also has
-// the augmentations' declarations, is the one at a declaration's name.
+// getAmbientModules returns each module as declared upstream; its merged symbol also has the
+// augmentations' declarations.
 const ambientModule = (checker, name) => {
 	const symbol = checker.getAmbientModules().find((m) => m.name === `"${name}"`);
-	return symbol && checker.getSymbolAtLocation(symbol.declarations[0].name);
+	return symbol && checker.getMergedSymbol(symbol);
 };
 
 const isSignature = (node) =>
-	ts.isFunctionDeclaration(node) || ts.isMethodSignature(node) || ts.isCallSignatureDeclaration(node);
+	is.isFunctionDeclaration(node) || is.isMethodSignatureDeclaration(node) || is.isCallSignatureDeclaration(node);
 
 // A signature's text after its name, with type names swapped and `this: never` added on request.
 const signatureText = (decl, { swap = {}, thisNever = false } = {}) => {
@@ -149,7 +160,7 @@ const signatureText = (decl, { swap = {}, thisNever = false } = {}) => {
 		const source = node.getSourceFile();
 		const start = node.getStart(source);
 		const edits = referencedNames(node)
-			.filter((id) => Object.hasOwn(swap, id.text) && ts.isTypeReferenceNode(id.parent))
+			.filter((id) => Object.hasOwn(swap, id.text) && is.isTypeReferenceNode(id.parent))
 			.map((id) => [id.getStart(source) - start, id.end - start, swap[id.text]])
 			.sort((a, b) => b[0] - a[0]);
 		let result = node.getText(source);
@@ -164,13 +175,13 @@ const signatureText = (decl, { swap = {}, thisNever = false } = {}) => {
 };
 
 const isUndefined = (n) =>
-	n.kind === ts.SyntaxKind.UndefinedKeyword ||
-	(ts.isLiteralTypeNode(n) && n.literal.kind === ts.SyntaxKind.UndefinedKeyword);
+	n.kind === SyntaxKind.UndefinedKeyword ||
+	(is.isLiteralTypeNode(n) && n.literal.kind === SyntaxKind.UndefinedKeyword);
 // Whether every member of a return type is one of the swapped types or undefined.
 const returnsOnly = (type, swap) => {
-	const members = ts.isUnionTypeNode(type) ? type.types : [type];
+	const members = is.isUnionTypeNode(type) ? type.types : [type];
 	const swapped = members.filter(
-		(m) => ts.isTypeReferenceNode(m) && ts.isIdentifier(m.typeName) && Object.hasOwn(swap, m.typeName.text),
+		(m) => is.isTypeReferenceNode(m) && is.isIdentifier(m.typeName) && Object.hasOwn(swap, m.typeName.text),
 	);
 	return swapped.length > 0 && members.every((m) => swapped.includes(m) || isUndefined(m));
 };
@@ -180,32 +191,31 @@ const returnsOnly = (type, swap) => {
 //   "fs.statSync"                                                the interface a constant is typed as
 //   "Math.floor", "Intl.DateTimeFormat.supportedLocalesOf"       a method of a value's interface
 //   "Array#includes", "Intl.DateTimeFormat#resolvedOptions"      a method of the interface named before #
-const locate = (checker, program, key, target, ours) => {
+const locate = ({ checker, scope }, key, target, ours) => {
 	const resolve = (symbol) =>
-		symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+		symbol && symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 	const pick = (declarations) => (declarations ?? []).filter((d) => ours(d.getSourceFile()));
-	const isNamespace = (symbol) => symbol.flags & (ts.SymbolFlags.ValueModule | ts.SymbolFlags.NamespaceModule);
+	const isNamespace = (symbol) => symbol.flags & (SymbolFlags.ValueModule | SymbolFlags.NamespaceModule);
 	const exportOf = (symbol, name) =>
 		resolve(
 			ambientModuleSymbols.has(symbol)
 				? checker.getExportsOfModule(symbol).find((s) => s.name === name)
-				: symbol.exports?.get(name),
+				: symbol.getExports().get(name),
 		);
 	const ambientModuleSymbols = new Set();
-	const scope = program.getSourceFiles().find((f) => !ts.isExternalModule(f));
 	const global = (name, meaning) => checker.getSymbolsInScope(scope, meaning).find((s) => s.name === name);
 	const interfaceOf = (symbol) => {
-		const typeNode = symbol.declarations?.find(ts.isVariableDeclaration)?.type;
-		if (!typeNode || !ts.isTypeReferenceNode(typeNode))
+		const typeNode = declarationsOf(symbol).find(is.isVariableDeclaration)?.type;
+		if (!typeNode || !is.isTypeReferenceNode(typeNode))
 			fail(key, target, `${symbol.name} has an anonymous type, which can't be augmented`);
 		const type = resolve(checker.getSymbolAtLocation(typeNode.typeName));
-		if (!(type.flags & ts.SymbolFlags.Interface)) fail(key, target, `${symbol.name}'s type is not an interface`);
+		if (!(type.flags & SymbolFlags.Interface)) fail(key, target, `${symbol.name}'s type is not an interface`);
 		return type;
 	};
 	const method = (type, name) => {
-		const member = type.members?.get(name);
+		const member = type.getMembers().get(name);
 		if (!member) fail(key, target, `${type.name} has no member named ${name}`);
-		const declarations = pick(member.declarations).filter(isSignature);
+		const declarations = pick(declarationsOf(member)).filter(isSignature);
 		return { kind: "method", interface: type, name, declarations };
 	};
 
@@ -214,8 +224,7 @@ const locate = (checker, program, key, target, ours) => {
 	const first = segments.shift();
 	let current = ambientModule(checker, first) ?? ambientModule(checker, `node:${first}`);
 	if (current) ambientModuleSymbols.add(current);
-	else
-		current = global(first, instanceMember ? ts.SymbolFlags.Type | ts.SymbolFlags.Namespace : ts.SymbolFlags.Value);
+	else current = global(first, instanceMember ? SymbolFlags.Type | SymbolFlags.Namespace : SymbolFlags.Value);
 	if (!current) fail(key, target, `no module or global named ${first}`);
 
 	if (instanceMember !== undefined) {
@@ -223,12 +232,12 @@ const locate = (checker, program, key, target, ours) => {
 			current = exportOf(current, segment);
 			if (!current) fail(key, target, `no type named ${path}`);
 		}
-		if (!(current.flags & ts.SymbolFlags.Interface)) fail(key, target, `${path} is not an interface`);
+		if (!(current.flags & SymbolFlags.Interface)) fail(key, target, `${path} is not an interface`);
 		return method(current, instanceMember);
 	}
 	if (!segments.length) {
-		if (!(current.flags & ts.SymbolFlags.Function)) fail(key, target, "is not a global function");
-		return { kind: "function", name: first, declarations: pick(current.declarations).filter(isSignature) };
+		if (!(current.flags & SymbolFlags.Function)) fail(key, target, "is not a global function");
+		return { kind: "function", name: first, declarations: pick(declarationsOf(current)).filter(isSignature) };
 	}
 	const member = segments.pop();
 	for (const segment of segments) {
@@ -236,14 +245,14 @@ const locate = (checker, program, key, target, ours) => {
 		current = exportOf(current, segment);
 		if (!current) fail(key, target, `no export named ${segment}`);
 	}
-	if (!isNamespace(current) || current.flags & ts.SymbolFlags.Variable) return method(interfaceOf(current), member);
+	if (!isNamespace(current) || current.flags & SymbolFlags.Variable) return method(interfaceOf(current), member);
 	const symbol = exportOf(current, member);
 	if (!symbol) fail(key, target, `${current.name.replace(/"/g, "")} has no export named ${member}`);
-	if (symbol.flags & ts.SymbolFlags.Function)
-		return { kind: "function", name: member, declarations: pick(symbol.declarations).filter(isSignature) };
-	if (symbol.flags & ts.SymbolFlags.Variable) {
+	if (symbol.flags & SymbolFlags.Function)
+		return { kind: "function", name: member, declarations: pick(declarationsOf(symbol)).filter(isSignature) };
+	if (symbol.flags & SymbolFlags.Variable) {
 		const type = interfaceOf(symbol);
-		const declarations = pick(type.declarations).flatMap((d) => d.members.filter(ts.isCallSignatureDeclaration));
+		const declarations = pick(declarationsOf(type)).flatMap((d) => d.members.filter(is.isCallSignatureDeclaration));
 		return { kind: "call", interface: type, name: type.name, declarations };
 	}
 	fail(key, target, "is neither a function nor a constant");
@@ -251,21 +260,11 @@ const locate = (checker, program, key, target, ours) => {
 
 const generate = async (target) => {
 	const config = loadConfig(target.config);
-	// Only the lib and @types/node, without this package's augmentations. A program needs a root
-	// file to load anything, so it gets an empty one.
-	const empty = path.join(root, "__empty__.ts");
-	const host = ts.createCompilerHost(config.options);
-	const { getSourceFile, fileExists } = host;
-	host.fileExists = (file) => file === empty || fileExists.call(host, file);
-	host.getSourceFile = (file, ...rest) =>
-		file === empty
-			? ts.createSourceFile(file, "", ts.ScriptTarget.Latest)
-			: getSourceFile.call(host, file, ...rest);
-	const program = ts.createProgram({ rootNames: [empty], options: config.options, host });
-	const checker = program.getTypeChecker();
-	const scope = program.getSourceFiles().find((f) => !ts.isExternalModule(f));
+	// Only the lib and @types/node, without this package's augmentations.
+	const project = createProject([], config.options);
+	const { checker, scope } = project;
 	const globalTypes = new Set(
-		checker.getSymbolsInScope(scope, ts.SymbolFlags.Type | ts.SymbolFlags.Namespace).map((s) => s.name),
+		checker.getSymbolsInScope(scope, SymbolFlags.Type | SymbolFlags.Namespace).map((s) => s.name),
 	);
 	const brands = exportedNames(brandsFile);
 	const helpers = (target.helpers ?? []).map((file) => [file, exportedNames(file)]);
@@ -315,10 +314,10 @@ const generate = async (target) => {
 
 	for (const [key, entry] of Object.entries(table)) {
 		if (entry.only && !entry.only.includes(target.name)) continue;
-		const site = locate(checker, program, key, target.name, () => true);
+		const site = locate(project, key, target.name, () => true);
 		const originals = site.declarations;
 		if (!originals.length) fail(key, target.name, "has no original declaration");
-		const home = site.interface ? site.interface.declarations[0] : originals[0];
+		const home = site.interface ? declarationsOf(site.interface)[0] : originals[0];
 		const place = placeOf(home);
 
 		// What the augmentation sees: the module's exports, the enclosing namespaces' exports, the
@@ -328,9 +327,9 @@ const generate = async (target) => {
 		let namespace;
 		for (const name of place.namespaces) {
 			namespace =
-				(namespace ? namespace.exports.get(name) : globalSymbol(checker, scope, name)) ??
+				(namespace ? namespace.getExports().get(name) : globalSymbol(checker, scope, name)) ??
 				fail(key, target.name, `no namespace ${name}`);
-			for (const name of namespace.exports.keys()) inScope.add(name);
+			for (const name of namespace.getExports().keys()) inScope.add(name);
 		}
 		const typeParameters = site.interface ? interfaceTypeParameters(key, target.name, site.interface) : [];
 		for (const p of typeParameters) inScope.add(p.name);
@@ -339,11 +338,11 @@ const generate = async (target) => {
 		// Names in an upstream signature: import those the augmentation can't see.
 		const importOriginalNames = (decl, swap = {}) => {
 			for (const id of referencedNames(decl)) {
-				if (Object.hasOwn(swap, id.text) && ts.isTypeReferenceNode(id.parent)) continue;
+				if (Object.hasOwn(swap, id.text) && is.isTypeReferenceNode(id.parent)) continue;
 				let symbol = checker.getSymbolAtLocation(id);
-				if (!symbol || symbol.flags & ts.SymbolFlags.TypeParameter || visible(id.text)) continue;
-				if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-				const { block } = placeOf(symbol.declarations[0]);
+				if (!symbol || symbol.flags & SymbolFlags.TypeParameter || visible(id.text)) continue;
+				if (symbol.flags & SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+				const { block } = placeOf(declarationsOf(symbol)[0]);
 				const blockSymbol = block !== "global" && ambientModule(checker, block);
 				if (!blockSymbol || !checker.getExportsOfModule(blockSymbol).some((s) => s.name === id.text))
 					fail(key, target.name, `${id.text} is private to "${block}"; write it inline`);
@@ -428,14 +427,14 @@ const generate = async (target) => {
 };
 
 const globalSymbol = (checker, scope, name) =>
-	checker.getSymbolsInScope(scope, ts.SymbolFlags.Namespace).find((s) => s.name === name);
+	checker.getSymbolsInScope(scope, SymbolFlags.Namespace).find((s) => s.name === name);
 
 // An interface's type parameters as upstream declares them, without defaults: every declaration
 // of an interface must repeat them, and only one may give a default.
 const interfaceTypeParameters = (key, target, symbol) => {
 	const texts = new Set();
 	let result = [];
-	for (const decl of symbol.declarations.filter(ts.isInterfaceDeclaration)) {
+	for (const decl of declarationsOf(symbol).filter(is.isInterfaceDeclaration)) {
 		result = (decl.typeParameters ?? []).map((p) => ({
 			name: p.name.text,
 			text: p.name.text + (p.constraint ? ` extends ${p.constraint.getText()}` : ""),
@@ -455,23 +454,27 @@ const check = ({ outFile, config }) => {
 		declaration: false,
 		emitDeclarationOnly: false,
 		isolatedDeclarations: false,
-		rootDir: undefined,
-		outDir: undefined,
 	};
-	const diagnostics = ts.getPreEmitDiagnostics(ts.createProgram({ rootNames: [outFile], options }));
-	const host = { getCanonicalFileName: (f) => f, getCurrentDirectory: () => root, getNewLine: () => "\n" };
-	for (const d of diagnostics) console.error(ts.formatDiagnostic(d, host).trim());
+	delete options.rootDir;
+	delete options.outDir;
+	const { program } = createProject([outFile], options);
+	const diagnostics = [
+		...program.getProgramDiagnostics(),
+		...program.getGlobalDiagnostics(),
+		...program.getSyntacticDiagnostics(),
+		...program.getSemanticDiagnostics(),
+	];
+	if (diagnostics.length) console.error(formatDiagnostics(diagnostics, api).trim());
 	return diagnostics.length === 0;
 };
 
 // Compares each generated group with the declarations src/ has for the same API.
 const compare = (target, { groups, config }) => {
-	const program = ts.createProgram({ rootNames: config.fileNames, options: config.options });
-	const checker = program.getTypeChecker();
+	const project = createProject(config.fileNames, config.options);
 	const ours = (file) => file.fileName.includes("/src/");
 	let same = true;
 	for (const { key, signatures } of groups) {
-		const site = locate(checker, program, key, target.name, ours);
+		const site = locate(project, key, target.name, ours);
 		const written = site.declarations.map((d) => canonical(signatureText(d)));
 		const generated = signatures.map(canonical);
 		if (written.join("\n") === generated.join("\n")) console.log(`same  ${target.name} ${key}`);
@@ -511,4 +514,6 @@ for (const target of targets.filter((t) => !selected.length || selected.includes
 		ok = false;
 	}
 }
+api.close();
+fs.rmSync(path.dirname(empty), { recursive: true });
 process.exitCode = ok ? 0 : 1;

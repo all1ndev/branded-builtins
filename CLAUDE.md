@@ -14,10 +14,9 @@ Types-only package that brands JavaScript, DOM and Node.js built-ins through dec
 ## Not written down elsewhere
 
 - Run `npm test` before reporting done, and `npm run format` after editing.
-- Call compilers by path: `node node_modules/typescript/bin/tsc` (TypeScript 7) or `node node_modules/typescript5/bin/tsc`. `npx tsc` runs TypeScript 5 because both packages claim `.bin/tsc`.
-- Check an API's signature in the installed lib files (`node_modules/@typescript/*/lib`, `node_modules/typescript5/lib`) and `node_modules/@types{22,24,26}/node`, not from memory.
+- Scripts that read types (`scripts/generate.mjs`, `test/overloads.mjs`) use TypeScript 7's `typescript/sync` API: symbols' `declarations` are handles to `resolve()`, and a program needs a root file to load the lib.
+- Check an API's signature in the installed lib files (`node_modules/@typescript/typescript-*/lib`) and `node_modules/@types{22,24,26}/node`, not from memory.
 - Augment the module that declares the API, not the one re-exporting it: `"fs"` in `@types/node` 22/24, `"node:fs"` in 26. Augmenting the re-exporter shadows the original overloads.
 - Properties can't be retyped: brand returned objects with an intersection (`Stats & { size: Bytes }`), and skip APIs exposed only as properties.
 - A new `@ts-expect-error` must fail for the intended reason: replace each with a marker, compile, and count the errors.
-- TypeScript 5.9 has no `es2025` lib or esnext `Uint8Array` base64 methods, so `test/esnext` runs on TypeScript 7 only.
 - Commit and push only when asked. The user runs `npm publish` (it needs their one-time password).

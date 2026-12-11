@@ -99,7 +99,7 @@ Each entry adds overloads to the built-in declarations through declaration mergi
 
 ## Compatibility
 
-- TypeScript 5.9 or later. The `/es2025` and `/esnext` entries need TypeScript 7.
+- TypeScript 7.1 or later (7.1.1-rc and up).
 - `@types/node` 22.20.0+, 24.19.0+ or 26.6.0+, with the matching entry.
 - Both `fs` and `node:fs` style imports, in ES modules and CommonJS.
 

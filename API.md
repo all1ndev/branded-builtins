@@ -90,7 +90,7 @@ The other formatters' `supportedLocalesOf()` stay plain: their constructors are 
 
 ## `es2025`
 
-Also loaded by `esnext`. Needs TypeScript 7, since TypeScript 5.9 has no `es2025` lib.
+Also loaded by `esnext`.
 
 | API                                            | Returns        |
 | ---------------------------------------------- | -------------- |

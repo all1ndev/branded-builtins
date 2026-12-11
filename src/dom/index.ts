@@ -141,11 +141,7 @@ declare global {
 		toDataURL(type?: string, quality?: number): DataUrl;
 	}
 
-	// TypeScript 5 declares HeadersIterator and these methods only in the dom.iterable lib, but
-	// every browser has them. Iteration lowercases the names.
-	interface HeadersIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-		[Symbol.iterator](): HeadersIterator<T>;
-	}
+	// Iteration lowercases the names.
 	interface Headers {
 		[Symbol.iterator](): HeadersIterator<[LowercaseHeaderName, string]>;
 		entries(): HeadersIterator<[LowercaseHeaderName, string]>;

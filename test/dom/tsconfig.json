@@ -1,9 +1,8 @@
 {
 	"extends": "../../tsconfig.base.json",
-	// TypeScript 5 declares Headers#values() only in dom.iterable.
 	"compilerOptions": {
 		"types": [],
-		"lib": ["es2024", "dom", "dom.iterable"]
+		"lib": ["es2024", "dom"]
 	},
 	"include": ["index.mts", "../../dist/dom/index.d.ts", "../../dist/es2024/index.d.ts"]
 }
