@@ -75,7 +75,7 @@ Everything [API.md](https://github.com/all1ndev/branded-types/blob/main/packages
 | `FileHandle#fd`                                                                                                                                                            | `FileDescriptor`                       |
 | `Http2Session#localSettings`, `#remoteSettings` size settings; `SessionState` and `StreamState` window and table sizes                                                     | `Bytes`                                |
 | `performance.nodeTiming`: `#nodeStart`, `#v8Start`, `#environment`, `#bootstrapComplete`; `#idleTime`                                                                      | `PerformanceTimestamp`; `Milliseconds` |
-| `URL#origin`                                                                                                                                                               | `Origin`                               |
+| `URL#origin`                                                                                                                                                               | `Origin \| "null"`                     |
 
 `BigIntStats` and `BigIntStatsFs` stay unbranded.
 

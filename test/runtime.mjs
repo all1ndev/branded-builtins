@@ -251,7 +251,7 @@ if (globalThis.Temporal) {
 	);
 }
 
-// Origin: scheme://host[:port], or "null" for an opaque origin; never a path.
+// Origin: scheme://host[:port], never a path; an opaque origin is the string "null" instead.
 assert.equal(new URL("https://example.com:443/a?b").origin, "https://example.com");
 assert.equal(new URL("http://localhost:8080/a").origin, "http://localhost:8080");
 assert.equal(new URL("data:text/plain,a").origin, "null");
