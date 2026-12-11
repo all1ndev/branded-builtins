@@ -1,0 +1,81 @@
+name: update
+
+on:
+    schedule:
+        - cron: "17 6 * * 1"
+    workflow_dispatch:
+
+jobs:
+    # Moves typescript and @types26/node to the newest versions their devDependency ranges allow and
+    # regenerates the copies, whose versions follow them, in a PR. Merging it publishes them.
+    update:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            pull-requests: write
+            # To start the tests on the PR's branch (see below).
+            actions: write
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26
+            - run: npm ci
+            - run: npm update typescript @types26/node
+            - run: npm ls @types26/node typescript
+            # Updates the copies' committed package.json files. A new TypeScript minor can break a table
+            # entry: the PR still opens, with the failure, for a fix by hand.
+            - id: generate
+              run: npm run generate
+              continue-on-error: true
+            # The copies' versions and dependencies are in the lockfile too.
+            - run: npm install --package-lock-only
+            - id: test
+              if: steps.generate.outcome == 'success'
+              run: npm test
+              continue-on-error: true
+            - id: pr
+              uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+              with:
+                  branch: update-upstream
+                  commit-message: Update TypeScript and @types/node
+                  title: Update TypeScript and @types/node
+                  body: |
+                      Moves `typescript` and `@types26/node` to the newest versions their ranges allow, and regenerates the copies. Merging it publishes every copy whose version changed.
+
+                      - `npm run generate`: ${{ steps.generate.outcome }}
+                      - `npm test`: ${{ steps.test.outcome }}
+            # A PR opened with GITHUB_TOKEN doesn't start other workflows, but a dispatch does, and its
+            # checks show on the PR's commit.
+            - if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+              run: gh workflow run test.yml --ref update-upstream
+              env:
+                  GH_TOKEN: ${{ github.token }}
+            - if: steps.generate.outcome != 'success' || steps.test.outcome != 'success'
+              run: exit 1
+
+    # The newest releases beyond the devDependency ranges: a new @types/node major (see "Adding a Node
+    # version" in CONTRIBUTING.md) or TypeScript major. Only tests, so a release that breaks an overload
+    # fails here before anyone moves to it.
+    latest:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26
+            - run: npm ci
+            # The peer range, not @latest: a range that starts at a prerelease still installs it until a
+            # stable release satisfies it.
+            - run: >-
+                  npm install --no-save
+                  @types26/node@npm:@types/node@latest
+                  "typescript@>=7.1.1-rc"
+            # Logs the installed versions. A new major is outside the devDependency ranges, which npm ls
+            # reports as invalid, so its exit code is ignored.
+            - run: npm ls @types26/node typescript || true
+            # The copies are versioned after what they copy, so a new release changes their committed
+            # package.json files. Regenerating updates them, and still fails when an entry no longer
+            # matches its upstream or a brand lands in a lib with no package.
+            - run: npm run generate
+            - run: npm test
