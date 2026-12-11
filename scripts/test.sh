@@ -11,6 +11,10 @@ test/es2024
 test/esnext
 test/root
 test/declaration
+test/lib/es2024
+test/lib/esnext
+test/lib/dom
+test/lib/node-dom
 "
 echo "typescript $(node node_modules/typescript/bin/tsc -v)"
 for project in $projects; do

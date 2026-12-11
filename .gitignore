@@ -4,3 +4,6 @@ dist
 /packages/branded-types-node/*
 !/packages/branded-types-node/README.md
 !/packages/branded-types-node/package.json
+# The lib copies are built the same way; only the shared README and each package.json are committed.
+/packages/branded-lib/*/*
+!/packages/branded-lib/*/package.json
