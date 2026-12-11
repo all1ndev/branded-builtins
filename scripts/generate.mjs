@@ -26,9 +26,12 @@ const targets = [
 		tables: ["brands/node.mts", "brands/web.mts"],
 		// The entries an `only` list gives this name apply.
 		only: "node26",
-		config: "packages/branded-builtins/src/node/tsconfig.json",
+		config: "packages/branded-builtins/src/tsconfig.json",
+		types: ["node"],
 		from: "node_modules/@types26/node",
-		helpers: { "packages/branded-builtins/src/node/types.ts": `${brandsModule}/node/types` },
+		// Hand-written helper types, kept in the copy's folder: each copy file imports them by a
+		// relative path, which resolves however the copy is installed.
+		helpers: "branded.d.ts",
 		out: "packages/branded-types-node",
 		packageName: "@all1ndev/branded-types-node",
 	},
@@ -43,7 +46,6 @@ const targets = [
 		// installed TypeScript.
 		lib: ["esnext", "dom"],
 		types: [],
-		helpers: {},
 		// Each package goes in packages/branded-lib-<lib>, with a copy of this README.
 		out: "packages",
 		folderPrefix: "branded-lib-",
@@ -325,17 +327,19 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 //   replace the originals with the same parameters. When that drops upstream's last signature, the
 //   matching branded one is repeated last, since TypeScript reads the last signature when a function
 //   is passed as a value or reflected with ReturnType.
-// Brands and helpers are written as `import("@all1ndev/branded-builtins").X`, so a global script
-// stays a script; every other name must resolve where upstream declares the API. The tables'
+// Brands are written as `import("@all1ndev/branded-builtins").X` and helpers as
+// `import("./branded.js").X` (or "../branded.js"), so a global script stays a script; every other name must resolve where upstream declares the API. The tables'
 // comments stay out: the copy differs from upstream only in its types.
 const generateCopy = async (target) => {
 	const loaded = loadConfig(target.config);
-	const config = target.lib
-		? {
-				...loaded,
-				options: { ...loaded.options, lib: target.lib.map((l) => `lib.${l}.d.ts`), types: target.types },
-			}
-		: loaded;
+	const config = {
+		...loaded,
+		options: {
+			...loaded.options,
+			...(target.lib && { lib: target.lib.map((l) => `lib.${l}.d.ts`) }),
+			...(target.types && { types: target.types }),
+		},
+	};
 	const project = createProject([], config.options);
 	const { checker, scope, program } = project;
 	const from = target.from ? fs.realpathSync(path.join(root, target.from)) : libFolder(program);
@@ -344,11 +348,12 @@ const generateCopy = async (target) => {
 	const globalTypes = new Set(
 		checker.getSymbolsInScope(scope, SymbolFlags.Type | SymbolFlags.Namespace).map((s) => s.name),
 	);
-	// Where a name the tables write comes from: the brands, or a helper module.
+	// Where a name the tables write comes from: the brands, or the helpers, whose specifier depends on
+	// the file it lands in, so it's written as a placeholder until then.
 	const modules = new Map();
 	for (const name of exportedNames(brandsFile)) modules.set(name, brandsModule);
-	for (const [file, specifier] of Object.entries(target.helpers))
-		for (const name of exportedNames(file)) modules.set(name, specifier);
+	if (target.helpers)
+		for (const name of exportedNames(path.join(target.out, target.helpers))) modules.set(name, helpersPlaceholder);
 
 	// Table text with each brand and helper qualified by the module that exports it, and a prelude
 	// alias replaced by its type. Every other name means what it means where upstream declares the
@@ -617,13 +622,13 @@ const generateCopy = async (target) => {
 	}
 
 	const edited = (file, text) => {
+		const relative = path.relative(from, fs.realpathSync(file));
 		const sorted = edits.get(file).toSorted((a, b) => b.start - a.start || b.end - a.end);
 		sorted.forEach((edit, i) => {
-			if (i > 0 && edit.end > sorted[i - 1].start)
-				throw new Error(`overlapping edits in ${path.relative(from, file)}`);
+			if (i > 0 && edit.end > sorted[i - 1].start) throw new Error(`overlapping edits in ${relative}`);
 			text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
 		});
-		return text;
+		return target.helpers ? withHelpers(text, path.dirname(relative), target.helpers) : text;
 	};
 	// The brands package, which the copy peers on.
 	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/branded-builtins/package.json"), "utf8"));
@@ -643,6 +648,7 @@ const generateCopy = async (target) => {
 		}
 	};
 	walk(from);
+	if (files.has(target.helpers)) throw new Error(`${target.from} has its own ${target.helpers}`);
 	for (const file of edits.keys()) {
 		const relative = path.relative(from, fs.realpathSync(file));
 		files.set(relative, edited(file, files.get(relative)));
@@ -737,8 +743,19 @@ const libPackages = (target, edits, edited, pkg) => {
 const isCommitted = (target, file) =>
 	path.basename(file) === "package.json" || (!target.from && path.basename(file) === "README.md");
 // What a copy generates in its folder: all of packages/branded-types-node but its hand-written
-// README, or every packages/branded-lib-* folder.
-const isGenerated = (target, name) => (target.from ? name !== "README.md" : name.startsWith(target.folderPrefix));
+// README and helpers, or every packages/branded-lib-* folder.
+const isGenerated = (target, name) =>
+	target.from ? name !== "README.md" && name !== target.helpers : name.startsWith(target.folderPrefix);
+
+// The helpers' module, as text that lands in `folder` (relative to the copy's root) imports it.
+const helpersPlaceholder = "\0helpers";
+const withHelpers = (text, folder, helpers) => {
+	const specifier = path.posix.relative(folder, helpers.replace(/\.d\.ts$/, ".js"));
+	return text.replaceAll(
+		`import("${helpersPlaceholder}")`,
+		`import("${specifier.startsWith(".") ? specifier : `./${specifier}`}")`,
+	);
+};
 
 // Fails when a committed file differs from the output, and, for the lib packages, when a folder has
 // no package or the root package.json doesn't install exactly the packages as @typescript/lib-*.
@@ -791,7 +808,7 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 			"export {};",
 			...checks.flatMap(({ key, name, text, original }, i) => [
 				`// ${key}#${name}`,
-				`export declare const branded${i}: ${text};`,
+				`export declare const branded${i}: ${target.helpers ? withHelpers(text, path.relative(out, path.dirname(file)), target.helpers) : text};`,
 				`export const original${i}: ${original} = branded${i};`,
 			]),
 		].join("\n"),
@@ -807,7 +824,6 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 		options.types = ["node"];
 	} else options.libReplacement = true;
 	options.paths = { [brandsModule]: [path.join(root, brandsFile)] };
-	for (const [file, specifier] of Object.entries(target.helpers)) options.paths[specifier] = [path.join(root, file)];
 	const { program } = createProject([file], options);
 	if (!target.from) {
 		const loaded = new Set(program.getSourceFileNames().map((f) => fs.realpathSync(f)));

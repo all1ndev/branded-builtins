@@ -25,9 +25,6 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts"
-		},
-		"./node/types": {
-			"types": "./dist/node/types.d.ts"
 		}
 	},
 	"files": [
@@ -38,12 +35,6 @@
 		"prepack": "npm run build --prefix ../.."
 	},
 	"peerDependencies": {
-		"@types/node": ">=26.6.0",
 		"typescript": ">=7.1.1-rc"
-	},
-	"peerDependenciesMeta": {
-		"@types/node": {
-			"optional": true
-		}
 	}
 }
