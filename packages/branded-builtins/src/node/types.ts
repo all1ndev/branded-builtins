@@ -1,4 +1,4 @@
-// Helper types for the @types/node copy in packages/node, which imports them from "./node/types".
+// Helper types for the @types/node copy in packages/branded-types-node, which imports them from "./node/types".
 
 import type { LookupAddress, SoaRecord } from "node:dns";
 import type { Stats, StatsFs } from "node:fs";

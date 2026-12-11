@@ -7,7 +7,7 @@
 		"index.mts",
 		"../index.mts",
 		"../node24.mts",
-		"../../dist/dom/index.d.ts",
-		"../../dist/es2024/index.d.ts"
+		"../../packages/branded-builtins/dist/dom/index.d.ts",
+		"../../packages/branded-builtins/dist/es2024/index.d.ts"
 	]
 }

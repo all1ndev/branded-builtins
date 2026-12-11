@@ -7,8 +7,8 @@
 //
 // Usage: node scripts/generate.mjs [--check] [--verify] [target...]
 //   --check    type-check each generated file against its target
-//   --verify   write nothing; fail when a generated file differs from the output (the
-//              types-node copy isn't committed, so this skips it)
+//   --verify   write nothing; fail when a committed generated file differs from the output (of
+//              the types-node copy, only its package.json is committed)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,11 +21,36 @@ const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
 const brandsModule = "@all1ndev/branded-builtins";
 const targets = [
-	{ name: "es2024", table: "brands/es2024.mts", config: "src/es2024/tsconfig.json", out: "src/es2024/index.ts" },
-	{ name: "es2025", table: "brands/es2025.mts", config: "src/es2025/tsconfig.json", out: "src/es2025/index.ts" },
-	{ name: "dom", table: "brands/dom.mts", config: "src/dom/tsconfig.json", out: "src/dom/index.ts" },
-	{ name: "esnext", table: "brands/esnext.mts", config: "src/esnext/tsconfig.json", out: "src/esnext/index.ts" },
-	{ name: "web", table: "brands/web.mts", config: "src/shared/tsconfig.json", out: "src/shared/web.ts" },
+	{
+		name: "es2024",
+		table: "brands/es2024.mts",
+		config: "packages/branded-builtins/src/es2024/tsconfig.json",
+		out: "packages/branded-builtins/src/es2024/index.ts",
+	},
+	{
+		name: "es2025",
+		table: "brands/es2025.mts",
+		config: "packages/branded-builtins/src/es2025/tsconfig.json",
+		out: "packages/branded-builtins/src/es2025/index.ts",
+	},
+	{
+		name: "dom",
+		table: "brands/dom.mts",
+		config: "packages/branded-builtins/src/dom/tsconfig.json",
+		out: "packages/branded-builtins/src/dom/index.ts",
+	},
+	{
+		name: "esnext",
+		table: "brands/esnext.mts",
+		config: "packages/branded-builtins/src/esnext/tsconfig.json",
+		out: "packages/branded-builtins/src/esnext/index.ts",
+	},
+	{
+		name: "web",
+		table: "brands/web.mts",
+		config: "packages/branded-builtins/src/shared/tsconfig.json",
+		out: "packages/branded-builtins/src/shared/web.ts",
+	},
 	// A copy of @types/node with every node and web brand written in place, published as its own
 	// package and installed as an npm alias of @types/node. Built, not committed.
 	{
@@ -34,14 +59,14 @@ const targets = [
 		tables: ["brands/node.mts", "brands/web.mts"],
 		// The entries an `only` list gives this name apply.
 		only: "node26",
-		config: "src/node/tsconfig.json",
+		config: "packages/branded-builtins/src/node/tsconfig.json",
 		from: "node_modules/@types26/node",
-		helpers: { "src/node/types.ts": `${brandsModule}/node/types` },
-		out: "packages/node",
+		helpers: { "packages/branded-builtins/src/node/types.ts": `${brandsModule}/node/types` },
+		out: "packages/branded-types-node",
 		packageName: "@all1ndev/branded-types-node",
 	},
 ];
-const brandsFile = "src/index.ts";
+const brandsFile = "packages/branded-builtins/src/index.ts";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -305,7 +330,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 	fail(key, target, "is not a function, method or constant");
 };
 
-// A target can list several configs when one file serves several hosts, like src/shared/web.ts for
+// A target can list several configs when one file serves several hosts, like packages/branded-builtins/src/shared/web.ts for
 // the DOM lib and every @types/node. Each must produce the same file.
 const generate = async (target) => {
 	const configs = [target.config].flat();
@@ -816,13 +841,14 @@ const generateCopy = async (target) => {
 	}
 
 	const upstream = JSON.parse(fs.readFileSync(path.join(from, "package.json"), "utf8"));
-	const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+	// The brands package, which the copy peers on.
+	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/branded-builtins/package.json"), "utf8"));
 	const manifest = {
 		name: target.packageName,
 		version: upstream.version,
 		description: `@types/node ${upstream.version} with branded property types from ${brandsModule}. Install it as an npm alias of @types/node.`,
 		keywords: ["typescript", "types", "branded-types", "node"],
-		homepage: `${pkg.homepage.replace(/#readme$/, "")}/tree/main/${target.out}#readme`,
+		homepage: `${pkg.homepage.replace(/\/tree\/.*$/, "")}/tree/main/${target.out}#readme`,
 		bugs: pkg.bugs,
 		repository: { ...pkg.repository, directory: target.out },
 		license: upstream.license,
@@ -835,7 +861,7 @@ const generateCopy = async (target) => {
 };
 
 const writeCopy = ({ outFile: out, files }) => {
-	// Everything but the hand-written README is generated.
+	// Everything but the hand-written README is generated; the package.json is committed too.
 	fs.mkdirSync(out, { recursive: true });
 	for (const name of fs.readdirSync(out))
 		if (name !== "README.md") fs.rmSync(path.join(out, name), { recursive: true });
@@ -863,9 +889,10 @@ const checkCopy = (target, { outFile: out, checks, config }) => {
 	delete options.isolatedDeclarations;
 	delete options.rootDir;
 	delete options.outDir;
-	// Loaded the way an install loads it, which undici-types' `/// <reference types="node" />` needs.
-	options.typeRoots = [path.dirname(out)];
-	options.types = [path.basename(out)];
+	// Loaded the way an install loads it, which undici-types' `/// <reference types="node" />` needs:
+	// the workspace installs the copy as its own @types/node.
+	options.typeRoots = [path.join(root, "node_modules/@types")];
+	options.types = ["node"];
 	options.paths = { [brandsModule]: [path.join(root, brandsFile)] };
 	for (const [file, specifier] of Object.entries(target.helpers)) options.paths[specifier] = [path.join(root, file)];
 	const { program } = createProject([file], options);
@@ -931,8 +958,17 @@ async function main() {
 	for (const target of targets.filter((t) => !selected.length || selected.includes(t.name))) {
 		try {
 			if (target.kind === "copy") {
-				if (flag("--verify")) continue;
 				const result = await generateCopy(target);
+				// Only the copy's package.json is committed, so the workspace can install it as @types/node.
+				if (flag("--verify")) {
+					const manifest = path.join(result.outFile, "package.json");
+					const current = fs.existsSync(manifest) ? fs.readFileSync(manifest, "utf8") : "";
+					if (current !== result.files.get("package.json")) {
+						console.error(`${path.relative(root, manifest)} is out of date: run npm run generate`);
+						ok = false;
+					}
+					continue;
+				}
 				writeCopy(result);
 				console.log(`wrote ${target.out}`);
 				if (flag("--check") && !checkCopy(target, result)) ok = false;

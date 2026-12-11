@@ -1,13 +1,8 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		// packages/node as the program's @types/node, as an npm alias installs it.
-		"typeRoots": ["../packages"],
-		// What node_modules gives an installed copy: the brands and helpers it imports from its peer.
-		"paths": {
-			"@all1ndev/branded-builtins": ["../dist/index.d.ts"],
-			"@all1ndev/branded-builtins/node/types": ["../dist/node/types.d.ts"]
-		},
+		// The workspace installs packages/branded-types-node as its @types/node, and links
+		// packages/branded-builtins, as a user's project installs them.
 		"lib": ["es2024"]
 	},
 	"include": [
@@ -16,6 +11,6 @@
 		"node26.mts",
 		"node24.mts",
 		"types-node.mts",
-		"../dist/es2024/index.d.ts"
+		"../packages/branded-builtins/dist/es2024/index.d.ts"
 	]
 }
