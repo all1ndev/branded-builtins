@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { SyntaxKind } from "typescript/ast";
 import * as is from "typescript/ast/is";
-import { API, formatDiagnostics, SymbolFlags } from "typescript/sync";
+import { API, formatDiagnostics, SymbolFlags, TypeFormatFlags } from "typescript/sync";
 
 const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
@@ -466,11 +466,27 @@ const generateCopy = async (target) => {
 				checker.getPropertyOfType(declared, name) ??
 				fail(key, target.name, `${site.interface.name} has no property named ${name}`);
 			const declarations = declarationsOf(property);
-			if (!declarations.every((d) => is.isPropertySignatureDeclaration(d) || is.isPropertyDeclaration(d)))
-				fail(key, target.name, `${name} is not a property`);
+			// A getter without a setter is a read-only property; its return type is the one to replace.
+			if (
+				!declarations.every(
+					(d) =>
+						is.isPropertySignatureDeclaration(d) ||
+						is.isPropertyDeclaration(d) ||
+						is.isGetAccessorDeclaration(d),
+				) ||
+				(declarations.some(is.isGetAccessorDeclaration) &&
+					declarations.some((d) => !is.isGetAccessorDeclaration(d)))
+			)
+				fail(key, target.name, `${name} is not a property or a getter without a setter`);
 			if (!declarations.every(ours)) fail(key, target.name, `${name} is declared outside ${target.from}`);
 			const text = qualify(key, branded);
-			checks.push({ key, name, text, original: checker.typeToString(checker.getTypeOfSymbol(property)) });
+			// Fully qualified, so a type the module keeps to itself (http2's Settings) still resolves.
+			const original = checker.typeToString(
+				checker.getTypeOfSymbol(property),
+				undefined,
+				TypeFormatFlags.UseFullyQualifiedType | TypeFormatFlags.NoTruncation,
+			);
+			checks.push({ key, name, text, original });
 			const declaredHere = declarations.filter((d) => own.some((o) => sameNode(o, d.parent)));
 			for (const d of declaredHere) {
 				if (!d.type) fail(key, target.name, `${name} has no declared type`);
@@ -482,7 +498,10 @@ const generateCopy = async (target) => {
 			const [base] = declarations;
 			const source = base.getSourceFile();
 			const docs = source.text.slice(base.pos, base.getStart(source)).match(/\/\*\*[^]*?\*\//g);
-			const readonly = base.modifiers?.some((m) => m.kind === SyntaxKind.ReadonlyKeyword) ? "readonly " : "";
+			const readonly =
+				is.isGetAccessorDeclaration(base) || base.modifiers?.some((m) => m.kind === SyntaxKind.ReadonlyKeyword)
+					? "readonly "
+					: "";
 			const optional = base.questionToken ? "?" : "";
 			let addition = additions.find((a) => sameNode(a.home, home));
 			if (!addition) additions.push((addition = { home, members: [] }));
@@ -666,7 +685,7 @@ const generateCopy = async (target) => {
 		license: upstream.license,
 		types: upstream.types,
 		dependencies: upstream.dependencies,
-		peerDependencies: { [brandsModule]: `^${pkg.version}`, typescript: pkg.peerDependencies.typescript },
+		peerDependencies: { [brandsModule]: brandsRange(pkg.version), typescript: pkg.peerDependencies.typescript },
 		// Scoped packages are private by default.
 		publishConfig: { access: "public" },
 	};
@@ -728,7 +747,7 @@ const libPackages = (target, edits, edited, pkg) => {
 			license: "Apache-2.0",
 			...(names.includes("index.d.ts") ? { types: "index.d.ts" } : {}),
 			peerDependencies: {
-				[brandsModule]: `^${pkg.version}`,
+				[brandsModule]: brandsRange(pkg.version),
 				// Lib files change between minors, so each copy serves one.
 				typescript: `>=${version} <${major}.${minor + 1}.0-0`,
 			},
@@ -740,6 +759,13 @@ const libPackages = (target, edits, edited, pkg) => {
 		for (const [name, text] of legal) files.set(`${folder}/${name}`, text);
 	}
 	return files;
+};
+
+// The versions of the brands package a copy accepts. Minors only add brands (see the package's
+// README), so in 0.x a copy accepts every later minor, which a caret range wouldn't.
+const brandsRange = (version) => {
+	const [major] = version.split(".").map(Number);
+	return major === 0 ? `>=${version} <1.0.0` : `^${version}`;
 };
 
 // The files a copy commits, so the workspace can install it and GitHub shows each lib package's
@@ -812,7 +838,7 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 			"export {};",
 			...checks.flatMap(({ key, name, text, original }, i) => [
 				`// ${key}#${name}`,
-				`export declare const branded${i}: ${target.helpers ? withHelpers(text, path.relative(out, path.dirname(file)), target.helpers) : text};`,
+				`export declare const branded${i}: ${target.helpers ? text.replaceAll(`import("${helpersPlaceholder}")`, `import(${JSON.stringify(path.join(out, target.helpers).replace(/\.d\.ts$/, ".js"))})`) : text};`,
 				`export const original${i}: ${original} = branded${i};`,
 			]),
 		].join("\n"),

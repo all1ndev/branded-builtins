@@ -1,13 +1,13 @@
 # API reference
 
-Every API that returns a brand, grouped by the TypeScript lib or package that declares it. The [lib copies](../lib-es5/README.md) brand the `es2024`, `es2025`, `esnext` and `dom` sections, and the [`@types/node` copy](../node/README.md) the Node.js one. Other signatures are kept, so plain arguments work as before. Callback APIs are not branded; use the promise versions.
+Every API and property that returns a brand, grouped by the TypeScript lib or package that declares it. The [lib copies](../lib-es5/README.md) brand the `es2024`, `es2025`, `esnext` and `dom` sections, and the [`@types/node` copy](../node/README.md) the Node.js one. Other signatures are kept, so plain arguments work as before. Callback APIs are not branded; use the promise versions.
 
 - [Brands](#brands)
 - [`es2024`](#es2024)
 - [`es2025`](#es2025)
 - [`esnext`](#esnext)
 - [`dom`](#dom)
-- [Node.js (`@branded-types/node`)](#nodejs-all1ndevbranded-types-node)
+- [Node.js (`@branded-types/node`)](#nodejs-branded-typesnode)
 
 ## Brands
 
@@ -22,6 +22,7 @@ All brands are exported from the package root: `import type { AbsolutePath } fro
 |           | `PerformanceTimestamp`                                                               | Milliseconds since `performance.timeOrigin` (monotonic clock)             |
 |           | `Hours`, `Minutes`, `Seconds`, `Milliseconds`, `Microseconds`, `Nanoseconds`         | Durations                                                                 |
 |           | `BigIntNanoseconds`                                                                  | A duration in nanoseconds, as a `bigint`                                  |
+|           | `EpochNanoseconds`                                                                   | Nanoseconds since the Unix epoch, as a `bigint`                           |
 | Size      | `Bytes`, `Kilobytes`                                                                 | Amounts of memory or data                                                 |
 | Numbers   | `Finite`, `Integer`, `SafeInteger`                                                   | Stacked: a `SafeInteger` is also an `Integer`, which is also `Finite`     |
 |           | `Uint32`                                                                             | An integer from 0 to 2³² − 1, also a `SafeInteger`                        |
@@ -31,11 +32,13 @@ All brands are exported from the package root: `import type { AbsolutePath } fro
 |           | `EncodedUriComponent`, `EncodedUri`                                                  | Output of `encodeURIComponent`, `encodeURI`                               |
 |           | `AbsoluteUrl`                                                                        | A serialized `URL`                                                        |
 |           | `DataUrl`                                                                            | A `data:` URL, also an `AbsoluteUrl`                                      |
+|           | `Origin`                                                                             | `scheme://host[:port]`, or `"null"` for an opaque origin                  |
 |           | `FormUrlEncoded`                                                                     | Output of `URLSearchParams#toString`                                      |
 |           | `Pem`                                                                                | PEM-encoded keys or certificates                                          |
 |           | `ColonHexFingerprint`                                                                | A certificate fingerprint: `AB:CD:…`                                      |
 |           | `IsoUtcString`                                                                       | `YYYY-MM-DDTHH:mm:ss.sssZ`, also an `IsoInstant`                          |
 |           | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` | Temporal's ISO 8601 strings: `2026-01-01T12:00:00Z`, `2026-01-01`, `PT1H` |
+|           | `IsoYearMonth`, `IsoMonthDay`                                                        | Temporal's `2026-01` and `01-15`                                          |
 |           | `NfcString`, `NfdString`, `NfkcString`, `NfkdString`                                 | A Unicode-normalized string                                               |
 |           | `WellFormedString`                                                                   | A string without lone surrogates                                          |
 |           | `RegExpSource`                                                                       | A pattern that matches a string literally                                 |
@@ -43,6 +46,7 @@ All brands are exported from the package root: `import type { AbsolutePath } fro
 |           | `CssIdentifier`                                                                      | Output of `CSS.escape`                                                    |
 | Identity  | `UUID`                                                                               | A random UUID                                                             |
 |           | `Uid`, `Gid`                                                                         | A user or group id                                                        |
+|           | `Pid`                                                                                | An operating system process id, also a `SafeInteger`                      |
 |           | `AsyncId`                                                                            | An `async_hooks` id                                                       |
 |           | `TimerId`, `AnimationFrameId`, `IdleCallbackId`                                      | A DOM timer, animation frame or idle callback handle                      |
 |           | `Pointer`                                                                            | A native memory address from `node:ffi`, as a `bigint`                    |
@@ -83,6 +87,10 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 | `encodeURIComponent()`, `encodeURI()`                                                                                                                           | `EncodedUriComponent`, `EncodedUri`                  |
 | `Array#indexOf()`, `lastIndexOf()`, `findIndex()`, `findLastIndex()`, `push()`, `unshift()`, and the same search methods on `ReadonlyArray`                     | `SafeInteger`                                        |
 | `String#indexOf()`, `lastIndexOf()`, `search()` with a string or `RegExp`, `codePointAt()`                                                                      | `SafeInteger` (`\| undefined` for `codePointAt()`)   |
+| `Math.sign()` given a `Finite`                                                                                                                                  | `Integer`                                            |
+| `Array#keys()`, `entries()`, and the same on `ReadonlyArray`: indexes                                                                                           | `SafeInteger`                                        |
+| `RegExp#exec()`, `String#match()` with a string or `RegExp`, `String#matchAll()`: `.index`                                                                      | `SafeInteger`                                        |
+| `ArrayBuffer#byteLength`, `maxByteLength`, and the same on `SharedArrayBuffer`                                                                                  | `Bytes`                                              |
 
 The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which a brand table can't name. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
 
@@ -99,7 +107,7 @@ With a `lib` of `es2025` or later.
 
 ## `esnext`
 
-With `lib: ["esnext"]`.
+With `lib: ["esnext"]`. The `Uint8Array` methods come with `es2026` too.
 
 | API                                                                                                                                   | Returns                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -110,6 +118,10 @@ With `lib: ["esnext"]`.
 | `Temporal.Now.timeZoneId()`, `Intl.Locale#getTimeZones()`                                                                             | `TimeZoneId`                                                                         |
 | `Temporal.Duration#total("hours")`, singular or as `{ unit }`                                                                         | `Hours`                                                                              |
 | `toString()` and `toJSON()` of `Temporal.Instant`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Duration`             | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` |
+| `toString()` and `toJSON()` of `Temporal.PlainYearMonth`, `PlainMonthDay`                                                             | `IsoYearMonth`, `IsoMonthDay`                                                        |
+| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds`                                                                  |
+| `Temporal.Instant#epochNanoseconds`, `ZonedDateTime#epochNanoseconds`                                                                 | `EpochNanoseconds`                                                                   |
+| `Temporal.ZonedDateTime#timeZoneId`, `#hoursInDay`                                                                                    | `TimeZoneId`, `Hours`                                                                |
 
 `toString()` with options stays plain, since options can drop the offset, time zone or seconds.
 
@@ -117,33 +129,44 @@ With `lib: ["esnext"]`.
 
 With `lib: ["dom"]`.
 
-| API                                                                                                                                                                                         | Returns                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `performance.now()`                                                                                                                                                                         | `PerformanceTimestamp`                 |
-| `performance.mark().startTime`, `performance.measure().startTime`                                                                                                                           | `PerformanceTimestamp`                 |
-| `performance.measure().duration`                                                                                                                                                            | `Milliseconds`                         |
-| `performance.getEntries…()`, `PerformanceObserverEntryList#getEntries…()`, `PerformanceObserver#takeRecords()`: `.duration`, and `.startTime` of resource entries                           | `Milliseconds`, `PerformanceTimestamp` |
-| `IdleDeadline#timeRemaining()`                                                                                                                                                              | `Milliseconds`                         |
-| `TimeRanges#start()`, `end()` (`media.buffered`, `.played`, `.seekable`), `SVGAnimationElement#getCurrentTime()`, `getStartTime()`, `getSimpleDuration()`, `SVGSVGElement#getCurrentTime()` | `Seconds`                              |
-| `performance.getEntriesByType("resource")`, `PerformanceObserverEntryList#getEntriesByType("resource")`: `.transferSize`, `.encodedBodySize`, `.decodedBodySize`                            | `Bytes`                                |
-| `AudioContext#getOutputTimestamp()`: `.contextTime`, `.performanceTime`                                                                                                                     | `Seconds`, `PerformanceTimestamp`      |
-| `AudioData#allocationSize()`, `VideoFrame#allocationSize()`, `TextEncoder#encodeInto().written`, `navigator.storage.estimate()`: `.usage`, `.quota`                                         | `Bytes`                                |
-| `TextDecoder#decode()`, `Blob#text()`, `Response#text()`, `Request#text()`                                                                                                                  | `WellFormedString`                     |
-| `window.setTimeout()`, `setInterval()`, and the same worker methods                                                                                                                         | `TimerId`                              |
-| `requestAnimationFrame()`                                                                                                                                                                   | `AnimationFrameId`                     |
-| `requestIdleCallback()`                                                                                                                                                                     | `IdleCallbackId`                       |
-| `HTMLCanvasElement#toDataURL()`                                                                                                                                                             | `DataUrl`                              |
-| `Headers` iteration, `Headers#entries()`: names; `Headers#keys()`                                                                                                                           | `LowercaseHeaderName`                  |
-| `CSS.escape()`                                                                                                                                                                              | `CssIdentifier`                        |
-| `crypto.randomUUID()`                                                                                                                                                                       | `UUID`                                 |
-| `btoa()`                                                                                                                                                                                    | `Base64`                               |
-| `atob()`                                                                                                                                                                                    | `WellFormedString`                     |
-| `URL#toString()`, `URL#toJSON()`, `location.toString()`, `import.meta.resolve()`                                                                                                            | `AbsoluteUrl`                          |
-| `URLSearchParams#toString()`                                                                                                                                                                | `FormUrlEncoded`                       |
+| API                                                                                                                                                                                                                                   | Returns                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `performance.now()`                                                                                                                                                                                                                   | `PerformanceTimestamp`                        |
+| `performance.mark().startTime`, `performance.measure().startTime`                                                                                                                                                                     | `PerformanceTimestamp`                        |
+| `performance.measure().duration`                                                                                                                                                                                                      | `Milliseconds`                                |
+| `performance.getEntries…()`, `PerformanceObserverEntryList#getEntries…()`, `PerformanceObserver#takeRecords()`: `.duration`, and `.startTime` of resource entries                                                                     | `Milliseconds`, `PerformanceTimestamp`        |
+| `IdleDeadline#timeRemaining()`                                                                                                                                                                                                        | `Milliseconds`                                |
+| `TimeRanges#start()`, `end()` (`media.buffered`, `.played`, `.seekable`), `SVGAnimationElement#getCurrentTime()`, `getStartTime()`, `getSimpleDuration()`, `SVGSVGElement#getCurrentTime()`                                           | `Seconds`                                     |
+| `performance.getEntriesByType("resource")`, `PerformanceObserverEntryList#getEntriesByType("resource")`: `.transferSize`, `.encodedBodySize`, `.decodedBodySize`                                                                      | `Bytes`                                       |
+| `AudioContext#getOutputTimestamp()`: `.contextTime`, `.performanceTime`                                                                                                                                                               | `Seconds`, `PerformanceTimestamp`             |
+| `AudioData#allocationSize()`, `VideoFrame#allocationSize()`, `TextEncoder#encodeInto().written`, `navigator.storage.estimate()`: `.usage`, `.quota`                                                                                   | `Bytes`                                       |
+| `TextDecoder#decode()`, `Blob#text()`, `Response#text()`, `Request#text()`                                                                                                                                                            | `WellFormedString`                            |
+| `window.setTimeout()`, `setInterval()`, and the same worker methods                                                                                                                                                                   | `TimerId`                                     |
+| `requestAnimationFrame()`                                                                                                                                                                                                             | `AnimationFrameId`                            |
+| `requestIdleCallback()`                                                                                                                                                                                                               | `IdleCallbackId`                              |
+| `HTMLCanvasElement#toDataURL()`                                                                                                                                                                                                       | `DataUrl`                                     |
+| `Headers` iteration, `Headers#entries()`: names; `Headers#keys()`                                                                                                                                                                     | `LowercaseHeaderName`                         |
+| `CSS.escape()`                                                                                                                                                                                                                        | `CssIdentifier`                               |
+| `crypto.randomUUID()`                                                                                                                                                                                                                 | `UUID`                                        |
+| `btoa()`                                                                                                                                                                                                                              | `Base64`                                      |
+| `atob()`                                                                                                                                                                                                                              | `WellFormedString`                            |
+| `URL#toString()`, `URL#toJSON()`, `location.toString()`, `import.meta.resolve()`                                                                                                                                                      | `AbsoluteUrl`                                 |
+| `URLSearchParams#toString()`                                                                                                                                                                                                          | `FormUrlEncoded`                              |
+| `performance.timeOrigin`, `RTCCertificate#expires`, `PushSubscription#expirationTime`                                                                                                                                                 | `EpochMilliseconds`                           |
+| `Event#timeStamp`, `PerformanceEventTiming#processingStart`, `processingEnd`, `VideoPlaybackQuality#creationTime`                                                                                                                     | `PerformanceTimestamp`                        |
+| `PerformanceEntry#duration`, `PerformanceServerTiming#duration`                                                                                                                                                                       | `Milliseconds`                                |
+| `Blob#size` (and `File`), `EncodedAudioChunk#byteLength`, `EncodedVideoChunk#byteLength`, `RTCDataChannel#bufferedAmount`                                                                                                             | `Bytes`                                       |
+| `document.URL`, `documentURI`, `Node#baseURI`, `PerformanceResourceTiming#name`, `PushSubscription#endpoint`, `ServiceWorker#scriptURL`, `ServiceWorkerRegistration#scope`, `NavigationDestination#url`, `NavigationHistoryEntry#url` | `AbsoluteUrl` (`\| null` for a history entry) |
+| `URL#origin`, `location.origin`, `HTMLAnchorElement#origin` and `HTMLAreaElement#origin`                                                                                                                                              | `Origin`                                      |
+| `PublicKeyCredential#id`                                                                                                                                                                                                              | `Base64Url`                                   |
+| `BaseAudioContext#currentTime`, `AudioContext#baseLatency`, `outputLatency`, `AudioBuffer#duration`, `HTMLMediaElement#duration`                                                                                                      | `Seconds`                                     |
+| `AudioData#duration`                                                                                                                                                                                                                  | `Microseconds`                                |
 
 `mark()` keeps `startTime` branded only when a start time you pass is a `PerformanceTimestamp`, and `measure()` only when it starts at the time origin or at such a start time. Given a plain number, `startTime` is that number, and a mark name can carry one, so `getEntries…()` brand `startTime` only for resource entries and `measure()` otherwise brands only `duration`.
 
 The global `setTimeout()` and `setInterval()` stay plain: in a project that also loads `@types/node`, they may be Node's, which return a `Timeout` object. `crypto.subtle.exportKey("jwk")` stays plain, in the DOM and in Node, because its original overload has a literal parameter. `URL.createObjectURL()` stays plain because it's a static method.
+
+Only read-only properties of objects the browser creates are branded. Writable ones such as `HTMLMediaElement#currentTime`, and values the caller passes in such as `File#lastModified` or a mark's `name`, stay plain. Node backs the global `Request`, `WebSocket` and `EventSource` with undici, which the `@types/node` copy can't rewrite, so their `url` stays plain too. `HTMLMediaElement#duration` is `NaN` before the metadata loads and `Infinity` for a live stream: the brand marks the unit.
 
 ## Node.js (`@branded-types/node`)
 
@@ -225,23 +248,30 @@ Stats with `bigint: true` stay unbranded.
 | `dgram.Socket#getRecvBufferSize()`, `getSendBufferSize()`, `getSendQueueSize()`, `http2.getDefaultSettings()` and `getUnpackedSettings()` size settings                                                            | `Bytes`                                |
 | `process.resourceUsage().maxRSS`                                                                                                                                                                                   | `Kilobytes`                            |
 | `stream.getDefaultHighWaterMark(false)`, `getDefaultHighWaterMark(true)`                                                                                                                                           | `Bytes`, `Integer` (an object count)   |
+| `net.Socket#bytesRead`, `bytesWritten`, `zlib` streams' `bytesWritten`, `fs.ReadStream#bytesRead`, `fs.WriteStream#bytesWritten`, `buffer.Blob#size`, `KeyObject#symmetricKeySize`                                 | `Bytes`                                |
+| `Http2Session#localSettings`, `remoteSettings` size settings, `session.state` and `stream.state` window and table sizes                                                                                            | `Bytes`                                |
+| `performance.nodeTiming`: `.nodeStart`, `.v8Start`, `.environment`, `.bootstrapComplete`; `.idleTime`                                                                                                              | `PerformanceTimestamp`; `Milliseconds` |
 
 `mark()`, `measure()` and `getEntries…()` brand `startTime` as in `dom`.
 
 ### Numbers and identity
 
-| API                                                                                                                                                  | Returns             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `crypto.randomInt()`, `os.availableParallelism()`, `Buffer#readInt…()` / `readUInt…()`, `ffi.getInt8/16/32()`, `getUint8/16()`                       | `SafeInteger`       |
-| `zlib.crc32()`, `v8.cachedDataVersionTag()`, `ffi.getUint32()`                                                                                       | `Uint32`            |
-| `sqlite` `StatementSync#run()` and `SQLTagStore#run()`: `.changes`, `.lastInsertRowid`                                                               | `Integer \| bigint` |
-| `tty.WriteStream#getWindowSize()`, `node:test` `callCount()`, `accessCount()`, `dgram.Socket#getSendQueueCount()`, the `number_of_…` heap statistics | `Integer`           |
-| `readline.Interface#getCursorPos()`, `module.SourceMap#findEntry()` line and column fields                                                           | `ZeroBased`         |
-| `module.SourceMap#findOrigin()`, `util.getCallSites()`: `.lineNumber`, `.columnNumber`                                                               | `OneBased`          |
-| `crypto.randomUUID()`, `crypto.webcrypto.randomUUID()`, global `crypto.randomUUID()`, `crypto.randomUUIDv7()`                                        | `UUID`              |
-| `os.userInfo().uid` / `.gid`                                                                                                                         | `Uid`, `Gid`        |
-| `async_hooks.executionAsyncId()`, `triggerAsyncId()`, `AsyncResource#asyncId()`, `AsyncResource#triggerAsyncId()`, `Timeout[Symbol.toPrimitive]()`   | `AsyncId`           |
-| `ffi.dlsym()`, `DynamicLibrary#getSymbol()`, `getSymbols()`, `registerCallback()`, `ffi.getRawPointer()`, `getCurrentEventLoop()`                    | `Pointer`           |
+| API                                                                                                                                                  | Returns                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `crypto.randomInt()`, `os.availableParallelism()`, `Buffer#readInt…()` / `readUInt…()`, `ffi.getInt8/16/32()`, `getUint8/16()`                       | `SafeInteger`                                           |
+| `zlib.crc32()`, `v8.cachedDataVersionTag()`, `ffi.getUint32()`                                                                                       | `Uint32`                                                |
+| `sqlite` `StatementSync#run()` and `SQLTagStore#run()`: `.changes`, `.lastInsertRowid`                                                               | `Integer \| bigint`                                     |
+| `tty.WriteStream#getWindowSize()`, `node:test` `callCount()`, `accessCount()`, `dgram.Socket#getSendQueueCount()`, the `number_of_…` heap statistics | `Integer`                                               |
+| `readline.Interface#getCursorPos()`, `module.SourceMap#findEntry()` line and column fields                                                           | `ZeroBased`                                             |
+| `module.SourceMap#findOrigin()`, `util.getCallSites()`: `.lineNumber`, `.columnNumber`                                                               | `OneBased`                                              |
+| `crypto.randomUUID()`, `crypto.webcrypto.randomUUID()`, global `crypto.randomUUID()`, `crypto.randomUUIDv7()`                                        | `UUID`                                                  |
+| `os.userInfo().uid` / `.gid`                                                                                                                         | `Uid`, `Gid`                                            |
+| `process.getuid()`, `geteuid()` / `getgid()`, `getegid()`, `getgroups()`                                                                             | `Uid` / `Gid`, `Gid[]`                                  |
+| `process.pid`, `process.ppid`, `ChildProcess#pid`                                                                                                    | `Pid` (`\| undefined` for a child that failed to spawn) |
+| `crypto.X509Certificate#fingerprint`, `fingerprint256`, `fingerprint512`                                                                             | `ColonHexFingerprint`                                   |
+| `fs/promises.FileHandle#fd`                                                                                                                          | `FileDescriptor`                                        |
+| `async_hooks.executionAsyncId()`, `triggerAsyncId()`, `AsyncResource#asyncId()`, `AsyncResource#triggerAsyncId()`, `Timeout[Symbol.toPrimitive]()`   | `AsyncId`                                               |
+| `ffi.dlsym()`, `DynamicLibrary#getSymbol()`, `getSymbols()`, `registerCallback()`, `ffi.getRawPointer()`, `getCurrentEventLoop()`                    | `Pointer`                                               |
 
 ### Network
 
@@ -256,9 +286,12 @@ Stats with `bigint: true` stay unbranded.
 | `os.networkInterfaces()[name][i]`: `.address`, `.netmask`                                                                                                                             | `IPv4` or `IPv6`, by `family`         |
 | `os.networkInterfaces()[name][i]`: `.mac`, `.cidr`                                                                                                                                    | `MacAddress`, `Cidr \| null`          |
 | `net.Server#address()`, `net.Socket#address()`, `dgram.Socket#address()`, `dgram.Socket#remoteAddress()`, `net.BoundSocket#address()`, `dgram.Socket#bindSync()`: `.address`, `.port` | `IPv4 \| IPv6`, `Port`                |
+| `net.Socket#remoteAddress`, `remotePort`, `localAddress`, `localPort`; `net.SocketAddress#address`, `port`; the `dgram` `'message'` `rinfo`: `.address`, `.port`, `.size`             | `IPv4 \| IPv6`, `Port`, `Bytes`       |
+| `dns` records with a TTL: `.address`, `.ttl`; SRV records: `.port`, including from `resolve(…, "SRV")` and `resolveAny()`                                                             | `IPv4 \| IPv6`, `Seconds`, `Port`     |
+| `url.URL#origin` and the global `URL#origin`                                                                                                                                          | `Origin`                              |
 | `X509Certificate#checkIP()`                                                                                                                                                           | `IPv4 \| IPv6 \| undefined`           |
 | `OutgoingMessage#getHeaderNames()` (`ServerResponse`, `ClientRequest`)                                                                                                                | `LowercaseHeaderName[]`               |
 | `ClientRequest#getRawHeaderNames()`                                                                                                                                                   | `HeaderName[]`                        |
 | `http.validateHeaderName(name)`                                                                                                                                                       | Assertion: `name is HeaderName`       |
 
-`dns/promises.resolve(…, "SOA" \| "SRV")` and `TLSSocket#getPeerCertificate()` stay plain: their original overloads have literal parameters, which TypeScript always tries first. `node:vfs` methods are picked from `node:fs`, so they inherit its brands: `vfs.openSync()` returns a `FileDescriptor` that only that virtual file system accepts.
+`node:vfs` methods are picked from `node:fs`, so they inherit its brands: `vfs.openSync()` returns a `FileDescriptor` that only that virtual file system accepts.

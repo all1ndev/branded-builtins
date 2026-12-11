@@ -637,4 +637,78 @@ export default {
 		properties: { changes: "Integer | bigint", lastInsertRowid: "Integer | bigint" },
 	},
 	"util.CallSiteObject": { properties: { lineNumber: "OneBased", columnNumber: "OneBased" } },
+	"NodeJS.Process": {
+		comment: "The id functions are missing on Windows, so they stay optional.",
+		properties: {
+			pid: "Pid",
+			ppid: "Pid",
+			getuid: "() => Uid",
+			geteuid: "() => Uid",
+			getgid: "() => Gid",
+			getegid: "() => Gid",
+			getgroups: "() => Gid[]",
+		},
+	},
+	"child_process.ChildProcess": {
+		comment: "Undefined when the spawn failed.",
+		properties: { pid: "Pid | undefined" },
+	},
+	"crypto.X509Certificate": {
+		properties: {
+			fingerprint: "ColonHexFingerprint",
+			fingerprint256: "ColonHexFingerprint",
+			fingerprint512: "ColonHexFingerprint",
+		},
+	},
+	"crypto.KeyObject": { comment: "Undefined for an asymmetric key.", properties: { symmetricKeySize: "Bytes" } },
+	"net.Socket": {
+		comment: "Undefined for a pipe, or once the socket is destroyed.",
+		properties: {
+			bytesRead: "Bytes",
+			bytesWritten: "Bytes",
+			localAddress: "IPv4 | IPv6",
+			localPort: "Port",
+			remoteAddress: "IPv4 | IPv6 | undefined",
+			remotePort: "Port | undefined",
+		},
+	},
+	"net.SocketAddress": {
+		comment: "The constructor validates both and the getters return the canonical form.",
+		properties: { address: "IPv4 | IPv6", port: "Port" },
+	},
+	"dgram.RemoteInfo": { properties: { address: "IPv4 | IPv6", port: "Port", size: "Bytes" } },
+	"dns.RecordWithTtl": { properties: { address: "IPv4 | IPv6", ttl: "Seconds" } },
+	"dns.SrvRecord": { properties: { port: "Port" } },
+	"zlib.Zlib": { properties: { bytesWritten: "Bytes" } },
+	"fs.ReadStream": { properties: { bytesRead: "Bytes" } },
+	"fs.WriteStream": { properties: { bytesWritten: "Bytes" } },
+	"fs/promises.FileHandle": { properties: { fd: "FileDescriptor" } },
+	"http2.Http2Session": {
+		comment: "The settings a session negotiated, as getDefaultSettings() returns them.",
+		properties: { localSettings: "BrandedSettings", remoteSettings: "BrandedSettings" },
+	},
+	"http2.SessionState": {
+		comment: "HTTP/2 flow-control windows and HPACK table sizes are octets.",
+		properties: {
+			effectiveLocalWindowSize: "Bytes | undefined",
+			effectiveRecvDataLength: "Bytes | undefined",
+			localWindowSize: "Bytes | undefined",
+			remoteWindowSize: "Bytes | undefined",
+			deflateDynamicTableSize: "Bytes | undefined",
+			inflateDynamicTableSize: "Bytes | undefined",
+		},
+	},
+	"http2.StreamState": { properties: { localWindowSize: "Bytes | undefined" } },
+	"perf_hooks.PerformanceNodeTiming": {
+		properties: {
+			nodeStart: "PerformanceTimestamp",
+			v8Start: "PerformanceTimestamp",
+			environment: "PerformanceTimestamp",
+			bootstrapComplete: "PerformanceTimestamp",
+			idleTime: "Milliseconds",
+		},
+	},
+	// The DOM lib brands its Blob and URL the same way, so Node's stay assignable to them.
+	"buffer.Blob": { properties: { size: "Bytes" } },
+	"url.URL": { properties: { origin: "Origin" } },
 } satisfies Table;

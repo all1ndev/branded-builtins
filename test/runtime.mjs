@@ -240,7 +240,36 @@ if (globalThis.Temporal) {
 	assert.equal(Temporal.Duration.from({ hours: 1 }).toString(), "PT1H");
 	assert.equal(Temporal.Duration.from({ minutes: 90 }).total("hours"), 1.5);
 	Temporal.Instant.from(new Date().toISOString());
+	assert.equal(Temporal.PlainYearMonth.from("2026-01").toString(), "2026-01");
+	assert.equal(Temporal.PlainMonthDay.from("01-15").toString(), "01-15");
+	const instant = Temporal.Now.instant();
+	assert.equal(instant.epochNanoseconds / 1_000_000n, BigInt(instant.epochMilliseconds), "epoch nanoseconds");
+	assert.equal(
+		Temporal.ZonedDateTime.from("2026-03-29T12:00[Europe/Paris]").hoursInDay,
+		23,
+		"a DST day lasts 23 hours",
+	);
 }
+
+// Origin: scheme://host[:port], or "null" for an opaque origin; never a path.
+assert.equal(new URL("https://example.com:443/a?b").origin, "https://example.com");
+assert.equal(new URL("http://localhost:8080/a").origin, "http://localhost:8080");
+assert.equal(new URL("data:text/plain,a").origin, "null");
+assert.equal(new url.URL("https://example.com/a").origin, "https://example.com");
+
+// Pid, sockets and byte counts.
+assert.ok(Number.isSafeInteger(process.pid) && Number.isSafeInteger(process.ppid), "pids are integers");
+const child = spawnSync(process.execPath, ["-e", "console.log(process.pid)"], { encoding: "utf8" });
+assert.ok(Number.isSafeInteger(Number(child.stdout)), "a child's pid is an integer");
+assert.equal(new Blob(["héllo"]).size, 6, "Blob#size counts UTF-8 bytes");
+assert.equal(new ArrayBuffer(8, { maxByteLength: 16 }).maxByteLength, 16);
+assert.equal(crypto.createSecretKey(Buffer.alloc(32)).symmetricKeySize, 32, "symmetricKeySize is in bytes");
+assert.equal(
+	new net.SocketAddress({ address: "::0001", family: "ipv6", port: 80 }).address,
+	"::1",
+	"SocketAddress canonicalizes",
+);
+for (const [index, match] of [..."aa".matchAll(/a/g)].entries()) assert.equal(match.index, index);
 
 const timeout = setTimeout(() => {
 	assert.equal(+timeout, executionAsyncId(), "a Timeout converts to its async id");

@@ -64,7 +64,7 @@ TypeScript looks for the packages in the `node_modules` next to your `tsconfig.j
 
 ## Branded APIs
 
-Everything [API.md](https://github.com/all1ndev/branded-types/blob/main/packages/builtins/API.md) lists for JavaScript and the DOM. Written in place, a branded overload replaces the original with the same parameters, so an overloaded method reflected through its last overload keeps the brand (`"".search.call(text, /x/)` is a `SafeInteger`), and hovers list each overload once. Properties stay as upstream declares them.
+Everything [API.md](https://github.com/all1ndev/branded-types/blob/main/packages/builtins/API.md) lists for JavaScript and the DOM. Written in place, a branded overload replaces the original with the same parameters, so an overloaded method reflected through its last overload keeps the brand (`"".search.call(text, /x/)` is a `SafeInteger`), and hovers list each overload once. Read-only properties of objects the runtime creates, such as `Blob#size` and `performance.timeOrigin`, are branded too.
 
 ## Caveats
 
