@@ -12,8 +12,8 @@ import net from "node:net";
 import dns from "node:dns";
 import dnsp from "node:dns/promises";
 import { AsyncResource, executionAsyncId, triggerAsyncId } from "node:async_hooks";
-import type * as B from "@all1ndev/branded-builtins";
-import * as pkg from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
+import * as pkg from "@branded-types/builtins";
 
 declare const raw: string;
 declare const abs: B.AbsolutePath;

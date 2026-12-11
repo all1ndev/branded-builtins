@@ -1,4 +1,4 @@
-// Property brands: the @types/node copy in packages/branded-types-node writes them on the types themselves.
+// Property brands: the @types/node copy in packages/node writes them on the types themselves.
 import fs from "node:fs";
 import net from "node:net";
 import dns from "node:dns";
@@ -6,7 +6,7 @@ import tls from "node:tls";
 import util from "node:util";
 import { performance, type PerformanceEntry } from "node:perf_hooks";
 import type { StatementResultingChanges } from "node:sqlite";
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const stats: fs.Stats;
 stats.size satisfies B.Bytes;

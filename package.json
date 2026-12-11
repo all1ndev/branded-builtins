@@ -1,8 +1,8 @@
 {
-	"name": "branded-builtins-workspace",
+	"name": "branded-types-workspace",
 	"private": true,
 	"workspaces": [
-		"packages/branded-builtins"
+		"packages/builtins"
 	],
 	"scripts": {
 		"build": "sh scripts/build.sh",
@@ -16,20 +16,20 @@
 		"@types26/node": "npm:@types/node@^26.6.0",
 		"prettier": "^3.9.10",
 		"typescript": "^7.1.1-rc",
-		"@types/node": "file:packages/branded-types-node",
-		"@typescript/lib-dom": "file:packages/branded-lib-dom",
-		"@typescript/lib-es2015": "file:packages/branded-lib-es2015",
-		"@typescript/lib-es2016": "file:packages/branded-lib-es2016",
-		"@typescript/lib-es2017": "file:packages/branded-lib-es2017",
-		"@typescript/lib-es2018": "file:packages/branded-lib-es2018",
-		"@typescript/lib-es2020": "file:packages/branded-lib-es2020",
-		"@typescript/lib-es2021": "file:packages/branded-lib-es2021",
-		"@typescript/lib-es2022": "file:packages/branded-lib-es2022",
-		"@typescript/lib-es2023": "file:packages/branded-lib-es2023",
-		"@typescript/lib-es2024": "file:packages/branded-lib-es2024",
-		"@typescript/lib-es2025": "file:packages/branded-lib-es2025",
-		"@typescript/lib-es2026": "file:packages/branded-lib-es2026",
-		"@typescript/lib-es5": "file:packages/branded-lib-es5",
-		"@typescript/lib-esnext": "file:packages/branded-lib-esnext"
+		"@types/node": "file:packages/node",
+		"@typescript/lib-dom": "file:packages/lib-dom",
+		"@typescript/lib-es2015": "file:packages/lib-es2015",
+		"@typescript/lib-es2016": "file:packages/lib-es2016",
+		"@typescript/lib-es2017": "file:packages/lib-es2017",
+		"@typescript/lib-es2018": "file:packages/lib-es2018",
+		"@typescript/lib-es2020": "file:packages/lib-es2020",
+		"@typescript/lib-es2021": "file:packages/lib-es2021",
+		"@typescript/lib-es2022": "file:packages/lib-es2022",
+		"@typescript/lib-es2023": "file:packages/lib-es2023",
+		"@typescript/lib-es2024": "file:packages/lib-es2024",
+		"@typescript/lib-es2025": "file:packages/lib-es2025",
+		"@typescript/lib-es2026": "file:packages/lib-es2026",
+		"@typescript/lib-es5": "file:packages/lib-es5",
+		"@typescript/lib-esnext": "file:packages/lib-esnext"
 	}
 }

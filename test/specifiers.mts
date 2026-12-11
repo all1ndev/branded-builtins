@@ -9,7 +9,7 @@ import path1 from "path";
 import path2 from "node:path";
 import { randomUUID as uuid1 } from "crypto";
 import { randomUUID as uuid2 } from "node:crypto";
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 

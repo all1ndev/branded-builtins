@@ -1,5 +1,5 @@
 // The lib copies for es2025 and esnext APIs.
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 declare const bytes: Uint8Array;
