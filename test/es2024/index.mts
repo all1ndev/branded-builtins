@@ -1,5 +1,5 @@
 // The lib copies for es2024 on their own: no DOM, no @types/node.
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 

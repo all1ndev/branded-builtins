@@ -1,5 +1,5 @@
 // Writes the brand tables in brands/ into copies of upstream's declarations, one per target: the
-// @types/node copy in packages/branded-types-node and the lib copies in packages/branded-lib-*.
+// @types/node copy in packages/node and the lib copies in packages/lib-*.
 //
 // For each table entry it finds the original declarations in the target's lib or @types/node and
 // rewrites them in place (see generateCopy).
@@ -17,7 +17,7 @@ import { API, formatDiagnostics, SymbolFlags } from "typescript/sync";
 
 const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
-const brandsModule = "@all1ndev/branded-builtins";
+const brandsModule = "@branded-types/builtins";
 const targets = [
 	// A copy of @types/node with every node and web brand written in place, published as its own
 	// package and installed as an npm alias of @types/node. Built, not committed.
@@ -26,14 +26,14 @@ const targets = [
 		tables: ["brands/node.mts", "brands/web.mts"],
 		// The entries an `only` list gives this name apply.
 		only: "node26",
-		config: "packages/branded-builtins/src/tsconfig.json",
+		config: "packages/builtins/src/tsconfig.json",
 		types: ["node"],
 		from: "node_modules/@types26/node",
 		// Hand-written helper types, kept in the copy's folder: each copy file imports them by a
 		// relative path, which resolves however the copy is installed.
 		helpers: "branded.d.ts",
-		out: "packages/branded-types-node",
-		packageName: "@all1ndev/branded-types-node",
+		out: "packages/node",
+		packageName: "@branded-types/node",
 	},
 	// Copies of TypeScript's lib files with every ES, DOM and web brand written in place, one package
 	// per lib that has a brand, installed as npm aliases of @typescript/lib-*. Built, not committed.
@@ -41,19 +41,19 @@ const targets = [
 		name: "lib",
 		tables: ["brands/es2024.mts", "brands/es2025.mts", "brands/esnext.mts", "brands/dom.mts", "brands/web.mts"],
 		only: "lib",
-		config: "packages/branded-builtins/src/tsconfig.json",
+		config: "packages/builtins/src/tsconfig.json",
 		// Every lib a table brands, and no @types/node; the copy comes from the lib folder of the
 		// installed TypeScript.
 		lib: ["esnext", "dom"],
 		types: [],
-		// Each package goes in packages/branded-lib-<lib>, with a copy of this README.
+		// Each package goes in packages/lib-<lib>, with a copy of this README.
 		out: "packages",
-		folderPrefix: "branded-lib-",
-		packagePrefix: "@all1ndev/branded-lib-",
-		readme: "scripts/branded-lib-README.md",
+		folderPrefix: "lib-",
+		packagePrefix: "@branded-types/lib-",
+		readme: "scripts/lib-README.md",
 	},
 ];
-const brandsFile = "packages/branded-builtins/src/index.ts";
+const brandsFile = "packages/builtins/src/index.ts";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -327,7 +327,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 //   replace the originals with the same parameters. When that drops upstream's last signature, the
 //   matching branded one is repeated last, since TypeScript reads the last signature when a function
 //   is passed as a value or reflected with ReturnType.
-// Brands are written as `import("@all1ndev/branded-builtins").X` and helpers as
+// Brands are written as `import("@branded-types/builtins").X` and helpers as
 // `import("./branded.js").X` (or "../branded.js"), so a global script stays a script; every other name must resolve where upstream declares the API. The tables'
 // comments stay out: the copy differs from upstream only in its types.
 const generateCopy = async (target) => {
@@ -631,7 +631,7 @@ const generateCopy = async (target) => {
 		return target.helpers ? withHelpers(text, path.dirname(relative), target.helpers) : text;
 	};
 	// The brands package, which the copy peers on.
-	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/branded-builtins/package.json"), "utf8"));
+	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/builtins/package.json"), "utf8"));
 	if (!target.from)
 		return { outFile: path.join(root, target.out), files: libPackages(target, edits, edited, pkg), checks, config };
 
@@ -667,6 +667,8 @@ const generateCopy = async (target) => {
 		types: upstream.types,
 		dependencies: upstream.dependencies,
 		peerDependencies: { [brandsModule]: `^${pkg.version}`, typescript: pkg.peerDependencies.typescript },
+		// Scoped packages are private by default.
+		publishConfig: { access: "public" },
 	};
 	files.set("package.json", `${JSON.stringify(manifest, null, "\t")}\n`);
 	return { outFile: path.join(root, target.out), files, checks, config };
@@ -730,6 +732,8 @@ const libPackages = (target, edits, edited, pkg) => {
 				// Lib files change between minors, so each copy serves one.
 				typescript: `>=${version} <${major}.${minor + 1}.0-0`,
 			},
+			// Scoped packages are private by default.
+			publishConfig: { access: "public" },
 		};
 		files.set(`${folder}/package.json`, `${JSON.stringify(manifest, null, "\t")}\n`);
 		files.set(`${folder}/README.md`, readme);
@@ -742,8 +746,8 @@ const libPackages = (target, edits, edited, pkg) => {
 // README: every package.json, and the lib packages' READMEs.
 const isCommitted = (target, file) =>
 	path.basename(file) === "package.json" || (!target.from && path.basename(file) === "README.md");
-// What a copy generates in its folder: all of packages/branded-types-node but its hand-written
-// README and helpers, or every packages/branded-lib-* folder.
+// What a copy generates in its folder: all of packages/node but its hand-written
+// README and helpers, or every packages/lib-* folder.
 const isGenerated = (target, name) =>
 	target.from ? name !== "README.md" && name !== target.helpers : name.startsWith(target.folderPrefix);
 

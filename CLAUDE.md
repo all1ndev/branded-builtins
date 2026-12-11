@@ -1,15 +1,15 @@
 # CLAUDE.md
 
-Types-only packages that brand JavaScript, DOM and Node.js built-ins: `packages/branded-builtins` holds the brand types, `packages/branded-types-node` is a copy of `@types/node` and `packages/branded-lib-*` are copies of TypeScript's lib files, all with the brands written in place. The root is a private npm workspace.
+Types-only packages that brand JavaScript, DOM and Node.js built-ins: `packages/builtins` holds the brand types, `packages/node` is a copy of `@types/node` and `packages/lib-*` are copies of TypeScript's lib files, all with the brands written in place. The root is a private npm workspace.
 
 ## Where to look
 
-| For                                                | Read                                     |
-| -------------------------------------------------- | ---------------------------------------- |
-| Layout, the copies, adding a brand or Node version | `CONTRIBUTING.md`                        |
-| Every branded API, per lib                         | `packages/branded-builtins/API.md`       |
-| Setup, compatibility and versioning promises       | `packages/branded-builtins/README.md`    |
-| The brand types                                    | `packages/branded-builtins/src/index.ts` |
+| For                                                | Read                             |
+| -------------------------------------------------- | -------------------------------- |
+| Layout, the copies, adding a brand or Node version | `CONTRIBUTING.md`                |
+| Every branded API, per lib                         | `packages/builtins/API.md`       |
+| Setup, compatibility and versioning promises       | `packages/builtins/README.md`    |
+| The brand types                                    | `packages/builtins/src/index.ts` |
 
 ## Not written down elsewhere
 

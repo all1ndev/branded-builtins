@@ -1,4 +1,4 @@
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 crypto.randomUUID() satisfies B.UUID;
 performance.now() satisfies B.PerformanceTimestamp;

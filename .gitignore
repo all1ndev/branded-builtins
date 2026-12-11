@@ -1,11 +1,11 @@
 node_modules
 dist
 # The @types/node copy is built by scripts/generate.mjs; only its README and package.json are committed.
-/packages/branded-types-node/*
-!/packages/branded-types-node/README.md
-!/packages/branded-types-node/package.json
-!/packages/branded-types-node/branded.d.ts
+/packages/node/*
+!/packages/node/README.md
+!/packages/node/package.json
+!/packages/node/branded.d.ts
 # The lib copies are built the same way; only each package's README and package.json are committed.
-/packages/branded-lib-*/*
-!/packages/branded-lib-*/README.md
-!/packages/branded-lib-*/package.json
+/packages/lib-*/*
+!/packages/lib-*/README.md
+!/packages/lib-*/package.json

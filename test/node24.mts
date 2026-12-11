@@ -10,7 +10,7 @@ import type { SQLTagStore } from "node:sqlite";
 import type { ReadableStream } from "node:stream/web";
 import v8 from "node:v8";
 import type { Worker } from "node:worker_threads";
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 declare const abs: B.AbsolutePath;

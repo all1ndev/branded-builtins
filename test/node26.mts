@@ -1,7 +1,7 @@
 // APIs added in Node 26.
 import ffi from "node:ffi";
 import v8 from "node:v8";
-import type * as B from "@all1ndev/branded-builtins";
+import type * as B from "@branded-types/builtins";
 
 declare const lib: ffi.DynamicLibrary;
 declare const pointer: B.Pointer;
