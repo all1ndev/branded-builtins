@@ -23,7 +23,7 @@ Install it in place of `@types/node`, as an npm alias, next to `@all1ndev/brande
 ```json
 {
 	"devDependencies": {
-		"@all1ndev/branded-builtins": "^0.7.0",
+		"@all1ndev/branded-builtins": "^0.6.0",
 		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0"
 	},
 	"overrides": {
