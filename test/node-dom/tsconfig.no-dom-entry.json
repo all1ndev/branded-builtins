@@ -1,5 +1,0 @@
-{
-	// The DOM lib without the /dom entry: lib.dom.d.ts must still type-check against the @types/node copy.
-	"extends": "./tsconfig.json",
-	"include": ["../../packages/branded-builtins/dist/es2024/index.d.ts"]
-}

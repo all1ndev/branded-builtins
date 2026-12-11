@@ -283,7 +283,7 @@ new URL(raw).toJSON() satisfies B.AbsoluteUrl;
 // @ts-expect-error
 new URL(raw).pathname satisfies B.AbsoluteUrl;
 
-// es2024 (the ES entry each run loads next to the node entry)
+// es2024 (the lib copies each run loads next to the @types/node copy)
 Date.now() satisfies B.EpochMilliseconds;
 new Date().getTime() satisfies B.EpochMilliseconds;
 // @ts-expect-error

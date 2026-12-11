@@ -1,4 +1,4 @@
-// The esnext entry on its own: es2025 and esnext APIs. Needs TypeScript 7.
+// The lib copies for es2025 and esnext APIs.
 import type * as B from "@all1ndev/branded-builtins";
 
 declare const raw: string;

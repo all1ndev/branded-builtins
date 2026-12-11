@@ -3,11 +3,5 @@
 	"compilerOptions": {
 		"lib": ["es2024", "dom"]
 	},
-	"include": [
-		"index.mts",
-		"../index.mts",
-		"../node24.mts",
-		"../../packages/branded-builtins/dist/dom/index.d.ts",
-		"../../packages/branded-builtins/dist/es2024/index.d.ts"
-	]
+	"include": ["index.mts", "../index.mts", "../node24.mts"]
 }

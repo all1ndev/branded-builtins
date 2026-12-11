@@ -2,11 +2,8 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"types": [],
-		"lib": ["es2024", "dom"]
+		"lib": ["es2024", "dom"],
+		"libReplacement": true
 	},
-	"include": [
-		"index.mts",
-		"../../packages/branded-builtins/dist/dom/index.d.ts",
-		"../../packages/branded-builtins/dist/es2024/index.d.ts"
-	]
+	"include": ["index.mts"]
 }

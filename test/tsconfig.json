@@ -1,16 +1,11 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		// The workspace installs packages/branded-types-node as its @types/node, and links
-		// packages/branded-builtins, as a user's project installs them.
-		"lib": ["es2024"]
+		// The workspace installs packages/branded-types-node as its @types/node, each
+		// packages/branded-lib-* as its @typescript/lib-*, and links packages/branded-builtins, as a
+		// user's project installs them.
+		"lib": ["es2024"],
+		"libReplacement": true
 	},
-	"include": [
-		"index.mts",
-		"specifiers.mts",
-		"node26.mts",
-		"node24.mts",
-		"types-node.mts",
-		"../packages/branded-builtins/dist/es2024/index.d.ts"
-	]
+	"include": ["index.mts", "specifiers.mts", "node26.mts", "node24.mts", "types-node.mts"]
 }

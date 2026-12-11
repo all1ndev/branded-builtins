@@ -4,7 +4,7 @@
 export type Entry = (
 	| {
 			// Branded overloads, written as they would appear after the API's name. They go before the
-			// original's last signature, which the generator restates when their parameters differ.
+			// first original and replace the originals with the same parameters.
 			signatures: string[];
 	  }
 	| {
@@ -14,16 +14,15 @@ export type Entry = (
 	  }
 	| {
 			// For a key naming an interface or class: each property's branded type, which replaces the
-			// declared one in the @types/node copy (packages/branded-types-node). Augmentations can't retype a
-			// property, so the augmentation entries skip these.
+			// declared one.
 			properties: Record<string, string>;
 	  }
 ) & {
-	// Line comments above the group, or above its interface or namespace when the entry is the
-	// first one there.
+	// Why the entry brands what it does, for whoever edits the table. The copies leave it out, as
+	// they do "// text" lines among the signatures.
 	comment?: string;
-	// The targets that have the API, when not all of them do. On any other target the generator
-	// fails when the API is missing.
+	// The targets that have the API ("lib", "node26"), when not all of them do. On any other target
+	// the generator fails when the API is missing.
 	only?: string[];
 };
 

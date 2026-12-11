@@ -49,7 +49,7 @@ Install each package as an npm alias, at the version of your TypeScript, next to
 }
 ```
 
-Turn on `libReplacement`, and leave the ES and DOM entries of `@all1ndev/branded-builtins` out of `types`: they would brand the same APIs a second time.
+Turn on `libReplacement`:
 
 ```json
 {
@@ -62,14 +62,9 @@ Turn on `libReplacement`, and leave the ES and DOM entries of `@all1ndev/branded
 
 TypeScript looks for the packages in the `node_modules` next to your `tsconfig.json`. With Node.js, add [`@all1ndev/branded-types-node`](https://github.com/all1ndev/branded-builtins/tree/main/packages/branded-types-node#readme) as usual. Requires TypeScript 7.1.
 
-## Compared with the entries
+## Branded APIs
 
-The packages brand the same APIs as the ES and DOM entries. Written in place, a branded overload replaces the original with the same parameters instead of joining it, so:
-
-- An overloaded method reflected through its last overload keeps the brand: `"".search.call(text, /x/)` is a `SafeInteger`, where the entries need a restated original with `this: never` that rejects the call.
-- Hovers and errors list each overload once.
-
-Properties stay as upstream declares them: the ES and DOM tables brand none yet.
+Everything [API.md](https://github.com/all1ndev/branded-builtins/blob/main/packages/branded-builtins/API.md) lists for JavaScript and the DOM. Written in place, a branded overload replaces the original with the same parameters, so an overloaded method reflected through its last overload keeps the brand (`"".search.call(text, /x/)` is a `SafeInteger`), and hovers list each overload once. Properties stay as upstream declares them.
 
 ## Caveats
 

@@ -1,4 +1,4 @@
-// The es2024 entry on its own: no DOM, no @types/node.
+// The lib copies for es2024 on their own: no DOM, no @types/node.
 import type * as B from "@all1ndev/branded-builtins";
 
 declare const raw: string;
@@ -157,3 +157,8 @@ integers.lastIndexOf(1.5) satisfies B.SafeInteger;
 declare const letters: ("a" | "b")[];
 // @ts-expect-error unbranded element types stay exact
 letters.includes("c");
+
+// A branded overload replaces the original with the same parameters, so a method reflected through
+// its last overload keeps the brand.
+raw.search.call(raw, /x/) satisfies B.SafeInteger;
+({}) as ReturnType<typeof raw.search> satisfies B.SafeInteger;

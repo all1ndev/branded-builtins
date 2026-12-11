@@ -1,18 +1,16 @@
-// Generates augmentation files from the brand tables in brands/, one per target.
+// Writes the brand tables in brands/ into copies of upstream's declarations, one per target: the
+// @types/node copy in packages/branded-types-node and the lib copies in packages/branded-lib-*.
 //
-// For each table entry it finds the original declarations in the target's lib or @types/node,
-// writes the branded overloads where upstream declares the API (the "fs" or "node:fs" module, a
-// namespace, a global interface), restates the original's last signature after them (with
-// `this: never` when the original has several overloads), and imports every name they use.
+// For each table entry it finds the original declarations in the target's lib or @types/node and
+// rewrites them in place (see generateCopy).
 //
 // Usage: node scripts/generate.mjs [--check] [--verify] [target...]
-//   --check    type-check each generated file against its target
-//   --verify   write nothing; fail when a committed generated file differs from the output (of
-//              the types-node copy, only its package.json is committed)
+//   --check    type-check each copy as an install loads it
+//   --verify   write nothing; fail when a committed file of a copy differs from the output (each
+//              package.json, and the lib packages' READMEs)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as prettier from "prettier";
 import { SyntaxKind } from "typescript/ast";
 import * as is from "typescript/ast/is";
 import { API, formatDiagnostics, SymbolFlags } from "typescript/sync";
@@ -21,41 +19,10 @@ const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
 const brandsModule = "@all1ndev/branded-builtins";
 const targets = [
-	{
-		name: "es2024",
-		table: "brands/es2024.mts",
-		config: "packages/branded-builtins/src/es2024/tsconfig.json",
-		out: "packages/branded-builtins/src/es2024/index.ts",
-	},
-	{
-		name: "es2025",
-		table: "brands/es2025.mts",
-		config: "packages/branded-builtins/src/es2025/tsconfig.json",
-		out: "packages/branded-builtins/src/es2025/index.ts",
-	},
-	{
-		name: "dom",
-		table: "brands/dom.mts",
-		config: "packages/branded-builtins/src/dom/tsconfig.json",
-		out: "packages/branded-builtins/src/dom/index.ts",
-	},
-	{
-		name: "esnext",
-		table: "brands/esnext.mts",
-		config: "packages/branded-builtins/src/esnext/tsconfig.json",
-		out: "packages/branded-builtins/src/esnext/index.ts",
-	},
-	{
-		name: "web",
-		table: "brands/web.mts",
-		config: "packages/branded-builtins/src/shared/tsconfig.json",
-		out: "packages/branded-builtins/src/shared/web.ts",
-	},
 	// A copy of @types/node with every node and web brand written in place, published as its own
 	// package and installed as an npm alias of @types/node. Built, not committed.
 	{
 		name: "types-node",
-		kind: "copy",
 		tables: ["brands/node.mts", "brands/web.mts"],
 		// The entries an `only` list gives this name apply.
 		only: "node26",
@@ -69,12 +36,13 @@ const targets = [
 	// per lib that has a brand, installed as npm aliases of @typescript/lib-*. Built, not committed.
 	{
 		name: "lib",
-		kind: "copy",
 		tables: ["brands/es2024.mts", "brands/es2025.mts", "brands/esnext.mts", "brands/dom.mts", "brands/web.mts"],
 		only: "lib",
-		config: "packages/branded-builtins/src/dom/tsconfig.json",
-		// Every lib a table brands; the copy comes from the lib folder of the installed TypeScript.
+		config: "packages/branded-builtins/src/tsconfig.json",
+		// Every lib a table brands, and no @types/node; the copy comes from the lib folder of the
+		// installed TypeScript.
 		lib: ["esnext", "dom"],
+		types: [],
 		helpers: {},
 		// Each package goes in packages/branded-lib-<lib>, with a copy of this README.
 		out: "packages",
@@ -189,7 +157,7 @@ const placeOf = (node) => {
 };
 
 // getAmbientModules returns each module as declared upstream; its merged symbol also has the
-// augmentations' declarations.
+// declarations of every module augmentation.
 const ambientModule = (checker, name) => {
 	const symbol = checker.getAmbientModules().find((m) => m.name === `"${name}"`);
 	return symbol && checker.getMergedSymbol(symbol);
@@ -213,7 +181,7 @@ const signatureText = (decl, { swap = {}, thisNever = false } = {}) => {
 			.sort((a, b) => b[0] - a[0]);
 		let result = node.getText(source);
 		for (const [from, to, replacement] of edits) result = result.slice(0, from) + replacement + result.slice(to);
-		// Upstream's line breaks would keep object types expanded; prettier reflows the one-line form.
+		// Upstream's line breaks, collapsed so a signature is one line.
 		return result.replace(/\s*\n\s*/g, " ");
 	};
 	const typeParameters = decl.typeParameters ? `<${decl.typeParameters.map(text).join(", ")}>` : "";
@@ -268,7 +236,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 	const typeOf = (symbol) => {
 		const typeNode = declarationsOf(symbol).find((d) => d.type && !isSignature(d))?.type;
 		if (!typeNode || !is.isTypeReferenceNode(typeNode))
-			fail(key, target, `${symbol.name} has an anonymous type, which can't be augmented`);
+			fail(key, target, `${symbol.name} has an anonymous type, which a key can't name`);
 		const type = resolve(checker.getSymbolAtLocation(typeNode.typeName));
 		if (!isType(type)) fail(key, target, `${symbol.name}'s type is not an interface`);
 		return type;
@@ -347,245 +315,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 	fail(key, target, "is not a function, method or constant");
 };
 
-// A target can list several configs when one file serves several hosts, like packages/branded-builtins/src/shared/web.ts for
-// the DOM lib and every @types/node. Each must produce the same file.
-const generate = async (target) => {
-	const configs = [target.config].flat();
-	const results = [];
-	for (const config of configs) {
-		const name = configs.length > 1 ? `${target.name} (${config})` : target.name;
-		results.push(await generateWith({ ...target, name }, config));
-	}
-	const differing = results.find((r) => r.text !== results[0].text);
-	if (differing) {
-		const [a, b] = [results[0], differing].map((r) => r.text.split("\n"));
-		const line = a.findIndex((l, i) => l !== b[i]);
-		throw new EntryError(
-			`${target.name}: ${configs[0]} and ${differing.configFile} give different output at line ${line + 1}:\n  ${a[line]}\n  ${b[line]}`,
-		);
-	}
-	return { ...results[0], configs: results.map((r) => r.config) };
-};
-
-const generateWith = async (target, configFile) => {
-	const config = loadConfig(configFile);
-	// Only the lib and @types/node, without this package's augmentations.
-	const project = createProject([], config.options);
-	const { checker, scope } = project;
-	const globalTypes = new Set(
-		checker.getSymbolsInScope(scope, SymbolFlags.Type | SymbolFlags.Namespace).map((s) => s.name),
-	);
-	const brands = exportedNames(brandsFile);
-	const helpers = (target.helpers ?? []).map((file) => [file, exportedNames(file)]);
-	const outFile = path.join(root, target.out);
-	const specifier = (file) => {
-		const relative = path.relative(path.dirname(outFile), path.join(root, file));
-		return relative.startsWith(".") ? relative : `./${relative}`;
-	};
-	const imports = new Map();
-	const addImport = (from, name) => (imports.get(from) ?? imports.set(from, new Set()).get(from)).add(name);
-	const { default: table, header = "", prelude = "" } = await import(path.join(root, target.table));
-
-	// Names in text this package writes: brands, helpers, the prelude's own, names upstream already
-	// has in scope where the text goes, or names `upstream` finds where upstream declares the API.
-	const preludeFile = parse(prelude);
-	const preludeNames = new Set(preludeFile.statements.filter((s) => s.name).map((s) => s.name.text));
-	const importWrittenNames = (key, node, visible, upstream) => {
-		for (const id of referencedNames(node)) {
-			const name = id.text;
-			if (isLocalTypeParameter(id) || preludeNames.has(name)) continue;
-			const sources = [brands.has(name) && brandsFile, ...helpers.filter(([, n]) => n.has(name)).map(([f]) => f)];
-			const source = sources.find(Boolean);
-			if (source && visible(name)) fail(key, target.name, `${name} is both a brand and an upstream name`);
-			if (source) addImport(specifier(source), name);
-			else if (!upstream?.(name) && !visible(name)) fail(key, target.name, `unknown name ${name}`);
-		}
-	};
-	importWrittenNames("prelude", preludeFile, (name) => globalTypes.has(name));
-
-	// The output as a tree: blocks ("global" or a module), namespaces and interfaces, each holding
-	// its groups and children in the order the table first reaches them.
-	const node = () => ({ items: [], children: new Map() });
-	const blocks = new Map();
-	// The first entry to open a container gets the container's comment instead of its own.
-	let opened;
-	const childOf = (parent, header) => {
-		if (!parent.children.has(header)) {
-			const child = { header, ...node() };
-			parent.children.set(header, child);
-			parent.items.push(child);
-			opened ??= child;
-		}
-		return parent.children.get(header);
-	};
-	const written = new Map();
-
-	for (const [key, value] of Object.entries(table)) {
-		// A key can list one entry per set of targets, when versions need different text.
-		const variants = [value].flat().filter((e) => !e.only || e.only.includes(target.name));
-		if (variants.length > 1) fail(key, target.name, "has more than one entry for this target");
-		const [entry] = variants;
-		// Only the types-node copy can retype a property.
-		if (!entry || "properties" in entry) continue;
-		const site = locate(project, key, target.name, () => true);
-		const originals = site.declarations;
-		if (!originals.length) fail(key, target.name, "has no original declaration");
-		const home = site.interface ? declarationsOf(site.interface)[0] : originals[0];
-		const place = placeOf(home);
-
-		// What the augmentation sees: the module's exports, the enclosing namespaces' exports, the
-		// interface's type parameters and the globals.
-		const moduleSymbol = place.block !== "global" && ambientModule(checker, place.block);
-		const inScope = new Set(moduleSymbol ? checker.getExportsOfModule(moduleSymbol).map((s) => s.name) : []);
-		let namespace;
-		for (const name of place.namespaces) {
-			namespace =
-				(namespace
-					? namespace.getExports().get(name)
-					: moduleSymbol
-						? checker.getExportsOfModule(moduleSymbol).find((s) => s.name === name)
-						: globalSymbol(checker, scope, name)) ?? fail(key, target.name, `no namespace ${name}`);
-			for (const name of namespace.getExports().keys()) inScope.add(name);
-		}
-		const typeParameters = site.interface ? interfaceTypeParameters(key, target.name, site.interface) : [];
-		for (const p of typeParameters) inScope.add(p.name);
-		const visible = (name) => inScope.has(name) || globalTypes.has(name);
-
-		// Imports an upstream symbol from the module that exports it, unless the augmentation already
-		// sees it there.
-		const importUpstream = (name, symbol) => {
-			if (symbol.flags & SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-			const { block } = placeOf(declarationsOf(symbol)[0]);
-			if (block === "global" || (block === place.block && inScope.has(name))) return true;
-			const blockSymbol = ambientModule(checker, block);
-			if (!blockSymbol || !checker.getExportsOfModule(blockSymbol).some((s) => s.name === name))
-				fail(key, target.name, `${name} is private to "${block}"; write it inline`);
-			addImport(block.startsWith("node:") ? block : `node:${block}`, name);
-			return true;
-		};
-		// A name the table writes, as upstream's declaration of the API sees it: "buffer" imports
-		// ReadableStream from "node:stream/web", which isn't the global ReadableStream.
-		const upstream = (name) => {
-			const symbol = checker.resolveName(name, SymbolFlags.Type | SymbolFlags.Namespace, originals[0], false);
-			return symbol ? importUpstream(name, symbol) : false;
-		};
-		// Types an upstream signature names that its module keeps private, like GetCallSitesOptions in
-		// "util" on 22 and 24, written out inline: an interface of plain members or a type alias.
-		const inlinePrivate = (decl) => {
-			const swap = {};
-			for (const id of referencedNames(decl)) {
-				let symbol = checker.getSymbolAtLocation(id);
-				if (!symbol || symbol.flags & SymbolFlags.TypeParameter || visible(id.text)) continue;
-				if (symbol.flags & SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-				const declaration = declarationsOf(symbol)[0];
-				const { block } = placeOf(declaration);
-				const blockSymbol = block !== "global" && ambientModule(checker, block);
-				if (block === "global" || checker.getExportsOfModule(blockSymbol).some((s) => s.name === id.text))
-					continue;
-				if (
-					is.isInterfaceDeclaration(declaration) &&
-					!declaration.typeParameters &&
-					!declaration.heritageClauses
-				)
-					swap[id.text] = `{ ${declaration.members.map((m) => m.getText()).join(" ")} }`;
-				else if (is.isTypeAliasDeclaration(declaration) && !declaration.typeParameters)
-					swap[id.text] = `(${declaration.type.getText()})`;
-			}
-			return swap;
-		};
-		// Names in an upstream signature: import those the augmentation can't see.
-		const importOriginalNames = (decl, swap = {}) => {
-			for (const id of referencedNames(decl)) {
-				if (Object.hasOwn(swap, id.text) && is.isTypeReferenceNode(id.parent)) continue;
-				const symbol = checker.getSymbolAtLocation(id);
-				if (!symbol || symbol.flags & SymbolFlags.TypeParameter || visible(id.text)) continue;
-				importUpstream(id.text, symbol);
-			}
-		};
-
-		// `listed` is what the group writes; "// text" in it is a comment above the next signature.
-		const isComment = (s) => s.startsWith("//");
-		let listed;
-		if ("signatures" in entry) {
-			listed = entry.signatures;
-			const signatures = listed.filter((s) => !isComment(s));
-			for (const s of signatures)
-				importWrittenNames(key, parse(`declare function f${s};`).statements[0], visible, upstream);
-		} else {
-			const kept = originals.filter((d) => d.type && returnsOnly(d.type, entry.returns));
-			if (!kept.length)
-				fail(key, target.name, `no overload returns only ${Object.keys(entry.returns).join(", ")}`);
-			const swaps = kept.map((d) => ({ ...inlinePrivate(d), ...entry.returns }));
-			listed = kept.map((d, i) => signatureText(d, { swap: swaps[i] }));
-			kept.forEach((d, i) => importOriginalNames(d, swaps[i]));
-			for (const name of Object.values(entry.returns))
-				importWrittenNames(key, parse(`type T = ${name};`), visible, upstream);
-		}
-		const last = originals.at(-1);
-		const lastSwap = inlinePrivate(last);
-		if (
-			parametersKey(listed.findLast((s) => !isComment(s))) !==
-			parametersKey(signatureText(last, { swap: lastSwap }))
-		) {
-			listed = [...listed, signatureText(last, { thisNever: originals.length > 1, swap: lastSwap })];
-			importOriginalNames(last, lastSwap);
-		}
-
-		opened = undefined;
-		let parent = blocks.get(place.block) ?? blocks.set(place.block, node()).get(place.block);
-		for (const name of place.namespaces) parent = childOf(parent, `namespace ${name}`);
-		if (site.interface) {
-			const parameters = typeParameters.map((p) => p.text).join(", ");
-			parent = childOf(parent, `interface ${site.interface.name}${parameters ? `<${parameters}>` : ""}`);
-		}
-		const declare = (s) =>
-			site.kind === "function"
-				? `function ${site.name}${s};`
-				: site.kind === "call"
-					? `${s};`
-					: `${site.name}${s};`;
-		const lines = listed.map((s) => (isComment(s) ? s : declare(s)));
-		const id = `${place.block}:${place.namespaces.join(".")}:${site.interface?.name ?? ""}:${site.name}`;
-		if (written.has(id)) {
-			// Two entries typed by one interface, like statSync and lstatSync with StatSyncFn.
-			if (written.get(id).lines.join() !== lines.join())
-				fail(key, target.name, `brands ${site.name} differently than ${written.get(id).key}`);
-			continue;
-		}
-		written.set(id, { key, lines });
-		const comment = entry.comment
-			? entry.comment
-					.split("\n")
-					.map((l) => `// ${l}\n`)
-					.join("")
-			: "";
-		if (opened) opened.comment = comment;
-		parent.items.push({ text: (opened ? "" : comment) + lines.join("\n") });
-	}
-
-	// At the top of a block, a blank line sets off each interface and namespace.
-	const render = (n, top = false) =>
-		n.items
-			.map((item, i) => {
-				const text = "text" in item ? item.text : `${item.comment ?? ""}${item.header} {\n${render(item)}\n}`;
-				const apart = top && i > 0 && !("text" in item && "text" in n.items[i - 1]);
-				return (apart ? "\n" : "") + text;
-			})
-			.join("\n");
-	let text = `// Generated by scripts/generate.mjs from ${target.table}. Do not edit.\n\n${header}\n`;
-	for (const [from, names] of [...imports].sort(([a], [b]) => a.localeCompare(b)))
-		text += `import type { ${[...names].sort().join(", ")} } from "${from}";\n`;
-	text += `\n${prelude}\n`;
-	for (const [block, n] of blocks)
-		text += `\n${block === "global" ? "declare global" : `declare module "${block}"`} {\n${render(n, true)}\n}\n`;
-	if (!imports.size && !/^\s*(import|export)\b/m.test(prelude)) text += "\nexport {};\n";
-	const options = await prettier.resolveConfig(outFile);
-	const formatted = await prettier.format(text, { ...options, filepath: outFile });
-	return { outFile, config, configFile, text: formatted };
-};
-
-// Copies a target's @types/node with every table entry written in place, so it needs no
-// augmentation:
+// Copies a target's @types/node or lib files with every table entry written in place:
 // - `properties`: a property the type declares gets its type replaced; one it inherits, like
 //   Stats#size from StatsBase<T>, is redeclared in the type's own interface with upstream's comment,
 //   which TypeScript allows for a subtype.
@@ -601,7 +331,10 @@ const generateWith = async (target, configFile) => {
 const generateCopy = async (target) => {
 	const loaded = loadConfig(target.config);
 	const config = target.lib
-		? { ...loaded, options: { ...loaded.options, lib: target.lib.map((l) => `lib.${l}.d.ts`) } }
+		? {
+				...loaded,
+				options: { ...loaded.options, lib: target.lib.map((l) => `lib.${l}.d.ts`), types: target.types },
+			}
 		: loaded;
 	const project = createProject([], config.options);
 	const { checker, scope, program } = project;
@@ -757,7 +490,7 @@ const generateCopy = async (target) => {
 		const originals = site.declarations;
 		if (!originals.length) fail(key, target.name, "has no original declaration");
 		// A method the key's type inherits, like the global URL's toString from Object or the global
-		// TextDecoder's decode from util's, is added to that type, as an augmentation adds it. The DOM
+		// TextDecoder's decode from util's, is added to that type's own interface. The DOM
 		// lib declares some of these types too, and its plain members must still match their base.
 		const inherited =
 			site.kind === "method" &&
@@ -1098,83 +831,21 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 	return diagnostics.length === 0;
 };
 
-const globalSymbol = (checker, scope, name) =>
-	checker.getSymbolsInScope(scope, SymbolFlags.Namespace).find((s) => s.name === name);
-
-// An interface's type parameters as upstream declares them, without defaults: every declaration
-// of an interface must repeat them, and only one may give a default. A declaration may leave them
-// all out when each has a default, like `interface Buffer` in @types/node.
-const interfaceTypeParameters = (key, target, symbol) => {
-	const texts = new Set();
-	let result = [];
-	for (const decl of declarationsOf(symbol).filter((d) => is.isInterfaceDeclaration(d) || is.isClassDeclaration(d))) {
-		if (!decl.typeParameters?.length) continue;
-		result = decl.typeParameters.map((p) => ({
-			name: p.name.text,
-			text: p.name.text + (p.constraint ? ` extends ${p.constraint.getText()}` : ""),
-		}));
-		texts.add(result.map((p) => p.text).join(", "));
-	}
-	if (texts.size > 1)
-		fail(key, target, `${symbol.name} declares different type parameters: ${[...texts].join(" / ")}`);
-	return result;
-};
-
-// Type-checks a generated file on its own against the target's lib and @types/node.
-const check = ({ outFile, configs }) => configs.map((config) => checkWith(outFile, config)).every(Boolean);
-const checkWith = (outFile, config) => {
-	const options = {
-		...config.options,
-		noEmit: true,
-		declaration: false,
-		emitDeclarationOnly: false,
-		isolatedDeclarations: false,
-	};
-	delete options.rootDir;
-	delete options.outDir;
-	const { program } = createProject([outFile], options);
-	const diagnostics = [
-		...program.getProgramDiagnostics(),
-		...program.getGlobalDiagnostics(),
-		...program.getSyntacticDiagnostics(),
-		...program.getSemanticDiagnostics(),
-	];
-	if (diagnostics.length) console.error(formatDiagnostics(diagnostics, api).trim());
-	return diagnostics.length === 0;
-};
-
 await main();
 
 async function main() {
 	let ok = true;
 	for (const target of targets.filter((t) => !selected.length || selected.includes(t.name))) {
 		try {
-			if (target.kind === "copy") {
-				const result = await generateCopy(target);
-				// Only the copies' package.json files and the lib READMEs are committed.
-				if (flag("--verify")) {
-					if (!verifyCopy(target, result)) ok = false;
-					continue;
-				}
-				writeCopy(target, result);
-				console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
-				if (flag("--check") && !checkCopy(target, result)) ok = false;
-				continue;
-			}
-			const result = await generate(target);
-			const relative = path.relative(root, result.outFile);
+			const result = await generateCopy(target);
+			// Only the copies' package.json files and the lib READMEs are committed.
 			if (flag("--verify")) {
-				const current = fs.existsSync(result.outFile) ? fs.readFileSync(result.outFile, "utf8") : "";
-				if (current !== result.text) {
-					console.error(`${relative} is out of date: run npm run generate`);
-					ok = false;
-				}
+				if (!verifyCopy(target, result)) ok = false;
 				continue;
 			}
-			fs.mkdirSync(path.dirname(result.outFile), { recursive: true });
-			fs.writeFileSync(result.outFile, result.text);
-			console.log(`wrote ${relative}`);
-			if (flag("--check") && !check(result)) ok = false;
+			writeCopy(target, result);
+			console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
+			if (flag("--check") && !checkCopy(target, result)) ok = false;
 		} catch (error) {
 			if (!(error instanceof EntryError)) throw error;
 			console.error(error.message);

@@ -1,9 +1,7 @@
 import type { Table } from "./types.mts";
 
-export const header = `
-// Web API augmentations shared by the dom and node entries: both the DOM lib and @types/node
-// declare these globals. Anything DOM-only belongs in dom/index.ts.
-`;
+// Web APIs that both the DOM lib and @types/node declare, written into the lib copies and the
+// @types/node copy. Anything DOM-only belongs in dom.mts.
 
 export default {
 	"URL#toString": { signatures: ["(): AbsoluteUrl"] },
