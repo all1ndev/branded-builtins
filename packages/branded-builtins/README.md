@@ -38,7 +38,7 @@ For `lib: ["es2024", "dom"]` and Node.js:
 ```json
 {
 	"devDependencies": {
-		"@all1ndev/branded-builtins": "^0.7.0",
+		"@all1ndev/branded-builtins": "^0.6.0",
 		"@types/node": "npm:@all1ndev/branded-types-node@26.6.0",
 		"@typescript/lib-es5": "npm:@all1ndev/branded-lib-es5@7.1.1-rc",
 		"@typescript/lib-es2015": "npm:@all1ndev/branded-lib-es2015@7.1.1-rc",
