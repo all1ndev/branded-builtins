@@ -710,5 +710,5 @@ export default {
 	},
 	// The DOM lib brands its Blob and URL the same way, so Node's stay assignable to them.
 	"buffer.Blob": { properties: { size: "Bytes" } },
-	"url.URL": { properties: { origin: "Origin" } },
+	"url.URL": { properties: { origin: 'Origin | "null"' } },
 } satisfies Table;

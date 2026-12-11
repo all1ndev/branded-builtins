@@ -96,4 +96,4 @@ session.state.localWindowSize satisfies B.Bytes | undefined;
 performance.nodeTiming.nodeStart satisfies B.PerformanceTimestamp;
 performance.nodeTiming.idleTime satisfies B.Milliseconds;
 new Blob(["a"]).size satisfies B.Bytes;
-new URL("https://a").origin satisfies B.Origin;
+new URL("https://a").origin satisfies B.Origin | "null";

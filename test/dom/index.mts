@@ -133,12 +133,17 @@ declare const otherCredential: Credential;
 otherCredential.id satisfies B.Base64Url;
 document.URL satisfies B.AbsoluteUrl;
 document.body.baseURI satisfies B.AbsoluteUrl;
-new URL(raw).origin satisfies B.Origin;
-location.origin satisfies B.Origin;
-declare const anchor: HTMLAnchorElement;
-anchor.origin satisfies B.Origin;
+const origin = new URL(raw).origin;
+origin satisfies B.Origin | "null";
+// @ts-expect-error an opaque origin is the string "null"
+origin satisfies B.Origin;
+if (origin !== "null") origin satisfies B.Origin;
+location.origin satisfies B.Origin | "null";
 // @ts-expect-error an origin isn't a URL
-location.origin satisfies B.AbsoluteUrl;
+location.origin satisfies B.AbsoluteUrl | "null";
+declare const anchor: HTMLAnchorElement;
+// @ts-expect-error "" when the href is missing or invalid
+anchor.origin satisfies B.Origin | "null";
 audioContext.currentTime satisfies B.Seconds;
 audioContext.baseLatency satisfies B.Seconds;
 declare const media: HTMLVideoElement;

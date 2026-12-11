@@ -89,7 +89,7 @@ export type EncodedUri = Brand<string, "EncodedUri">;
 export type FormUrlEncoded = Brand<string, "FormUrlEncoded">;
 /** The serialized form of a `URL` object. */
 export type AbsoluteUrl = Brand<string, "AbsoluteUrl">;
-/** An origin as `URL#origin` serializes it: `https://example.com`, `http://localhost:8080`, or `"null"` for an opaque origin. Not a URL: it has no path. */
+/** A tuple origin as `URL#origin` serializes it: `https://example.com`, `http://localhost:8080`. Not a URL: it has no path. An opaque origin serializes as the string `"null"` instead, so `URL#origin` is `Origin | "null"`. */
 export type Origin = Brand<string, "Origin">;
 /** A `data:` URL, as `HTMLCanvasElement#toDataURL()` returns. */
 export type DataUrl = Brand<string, "AbsoluteUrl" | "DataUrl">;

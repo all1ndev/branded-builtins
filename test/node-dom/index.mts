@@ -12,4 +12,4 @@ window.setTimeout(() => {}, 1) satisfies B.TimerId;
 // in its stream() types upstream, so only URL is checked for assignability.)
 new (await import("node:buffer")).Blob(["a"]).size satisfies B.Bytes;
 const nodeUrl: URL = new (await import("node:url")).URL("https://a");
-nodeUrl.origin satisfies B.Origin;
+nodeUrl.origin satisfies B.Origin | "null";

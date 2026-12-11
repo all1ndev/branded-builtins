@@ -164,9 +164,10 @@ export default {
 	"ServiceWorkerRegistration": { properties: { scope: "AbsoluteUrl" } },
 	"NavigationDestination": { properties: { url: "AbsoluteUrl" } },
 	"NavigationHistoryEntry": { properties: { url: "AbsoluteUrl | null" } },
-	"URL": { properties: { origin: "Origin" } },
-	"Location": { properties: { origin: "Origin" } },
-	"HyperlinkElementUtils": { properties: { origin: "Origin" } },
+	// An opaque origin (a data: URL, a sandboxed frame) serializes as the string "null". An <a>'s origin
+	// is "" when its href is missing or invalid, so HyperlinkElementUtils stays plain.
+	"URL": { properties: { origin: 'Origin | "null"' } },
+	"Location": { properties: { origin: 'Origin | "null"' } },
 	"BaseAudioContext": { properties: { currentTime: "Seconds" } },
 	"AudioContext": { properties: { baseLatency: "Seconds", outputLatency: "Seconds" } },
 	"AudioBuffer": { properties: { duration: "Seconds" } },
