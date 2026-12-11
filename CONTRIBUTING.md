@@ -79,8 +79,27 @@ The copy covers one `@types/node` major. To move it to a new one:
 
 ## Publishing
 
-Bump the version in the package's `package.json`, then publish from the root:
+Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflows/release.yml) runs on every push to `main` that changes a `packages/*/package.json` (and on demand from the Actions tab). It runs `npm ci` and `npm test`, which builds the copies, then [`scripts/publish.sh`](scripts/publish.sh) publishes each package whose version isn't on npm yet, `@branded-types/builtins` first since the copies peer on its current version, and skips the rest, so a rerun is safe. A prerelease publishes under its first identifier (`7.1.1-rc` under `rc`), which keeps `latest` on a stable release. It publishes through npm trusted publishing: no token, and npm attaches provenance. `sh scripts/publish.sh --dry-run` shows what a run would publish.
 
-- `npm publish ./packages/builtins`. Its `prepack` runs the root build. Publish it first: both copies peer on its current version.
-- `npm publish ./packages/node`, after `npm test`. The copy is built from the installed `@types26/node`, its version is the `@types/node` version it copies, and it peers on the current version of `@branded-types/builtins`. For a new `@types/node` release, update `@types26/node` and run `npm run generate`, which also updates the copy's committed `package.json`.
-- Each `npm publish ./packages/lib-<lib> --tag rc` (the `./` keeps npm from reading the path as a GitHub repo; the tag, needed while the version is a TypeScript prerelease, keeps it off `latest`), after `npm test`. A lib copy's version is the TypeScript version it copies, and it peers on that TypeScript minor and the current version of `@branded-types/builtins`. For a new TypeScript release, update `typescript` and run `npm run generate`, which updates every committed `package.json`.
+- `@branded-types/builtins`: bump the version in `packages/builtins/package.json` in a PR, then run `npm run generate`, which moves the copies' peer on it, and so their committed `package.json` files. Merging publishes it. The copies' own versions don't change, so they republish only with their next upstream release.
+- `@branded-types/node` and `@branded-types/lib-*`: a copy's version is the version of what it copies. Every Monday [`update.yml`](.github/workflows/update.yml) moves `typescript` and `@types26/node` to the newest versions their ranges in the root `package.json` allow, runs `npm run generate` and `npm test`, and opens or updates a PR on the `update-upstream` branch. Merging it publishes every copy whose version changed. A new TypeScript minor changes the lib copies' peer range and can break a table entry: the PR still opens, with its checks failing. Fix the tables in a PR of your own that includes its changes: each run rewrites the `update-upstream` branch, dropping commits pushed to it. A brand-only change to a copy can't publish until the next upstream release, since a version can't be republished.
+- The same workflow's `latest` job tests the newest releases beyond those ranges (a new `@types/node` or TypeScript major) without opening a PR; moving to one is done by hand (see [Adding a Node version](#adding-a-node-version)).
+
+### One-time setup
+
+Each package trusts `release.yml` in this repository to publish it. With npm 11.15 or later, logged in to an account that can publish the packages and has 2FA on (the first command asks for it; skipping 2FA for the next 5 minutes on that page covers the rest):
+
+```sh
+for pkg in builtins node lib-dom lib-es5 lib-es2015 lib-es2016 lib-es2017 lib-es2018 lib-es2020 \
+	lib-es2021 lib-es2022 lib-es2023 lib-es2024 lib-es2025 lib-es2026 lib-esnext; do
+	npm trust github "@branded-types/$pkg" --repo all1ndev/branded-types --file release.yml --allow-publish --yes
+	sleep 2
+done
+npm trust list @branded-types/builtins
+```
+
+Optionally, on each package's npm settings page, set publishing access to require 2FA and disallow tokens: trusted publishing still works, and a leaked token can't publish.
+
+On GitHub, under Settings → Actions → General → Workflow permissions, allow GitHub Actions to create and approve pull requests, for `update.yml`.
+
+npm can only set up trust for a package that exists: a new lib package (see [The lib copies](#the-lib-copies)) needs its first publish by hand (`npm publish ./packages/lib-<lib> --tag rc` while the version is a prerelease), then the `npm trust github` command above for it. Until then `release.yml` fails on it, after publishing the packages before it.

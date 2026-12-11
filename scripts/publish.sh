@@ -1,0 +1,31 @@
+#!/bin/sh
+# Publishes each package whose version isn't on npm yet, and skips the rest, so a rerun is safe.
+# Runs in .github/workflows/release.yml after `npm test`, which builds the copies. Arguments go to
+# `npm publish` (`sh scripts/publish.sh --dry-run` shows what a run would publish).
+set -e
+err=$(mktemp)
+# @branded-types/builtins first: the copies peer on its current version.
+for dir in packages/builtins packages/node packages/lib-*; do
+	name=$(node -p "require('./$dir/package.json').name")
+	version=$(node -p "require('./$dir/package.json').version")
+	# npm view fails with E404 both for a missing version and a missing package; any other failure
+	# (the registry is down) stops the run rather than publishing blind.
+	if npm view "$name@$version" version >/dev/null 2>"$err"; then
+		echo "$name@$version is on npm, skipped"
+		continue
+	elif ! grep -q E404 "$err"; then
+		cat "$err" >&2
+		exit 1
+	fi
+	# A prerelease goes under its first identifier (7.1.1-rc under `rc`), which keeps `latest` on a
+	# stable release; npm refuses a prerelease without a tag.
+	case $version in
+	*-*)
+		tag=${version#*-}
+		tag=${tag%%.*}
+		;;
+	*) tag=latest ;;
+	esac
+	# The ./ keeps npm from reading packages/node as a GitHub repo.
+	npm publish "./$dir" --tag "$tag" "$@"
+done
