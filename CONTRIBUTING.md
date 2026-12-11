@@ -2,51 +2,62 @@
 
 ```sh
 npm install
-npm test   # builds dist/, type-checks every test project, runs runtime checks
+npm test           # builds dist/, type-checks every test project, runs runtime checks
+npm run generate   # regenerates the augmentation files from brands/ and type-checks them
 ```
 
 ## Layout
 
-| Path                                     | What                                                                                               |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `src/index.ts`                           | The brand types (root entry)                                                                       |
-| `src/es2024`, `src/es2025`, `src/esnext` | ES lib augmentations; each loads the one below                                                     |
-| `src/dom/index.ts`                       | DOM-only augmentations                                                                             |
-| `src/shared/web.ts`                      | Web API augmentations both the DOM lib and @types/node declare; loaded by the dom and node entries |
-| `src/node/globals.ts`                    | Global overloads (`Buffer`, `process`, `btoa`) shared by every node entry                          |
-| `src/node/modules.ts`                    | Module overloads for the current layout, which declares modules under `"node:fs"`: 26 and newer    |
-| `src/node22-24/modules.ts`               | Module overloads for the older layout, which declares modules under bare names (`"fs"`): 22 and 24 |
-| `src/node/types.ts`                      | Helper types for the node entries                                                                  |
-| `src/node22`, `src/node24`, `src/node26` | One entry per `@types/node` major: the shared files it needs, plus what only that version has      |
-| `brands/`                                | Brand tables that `scripts/generate.mjs` turns into augmentation files (see below)                 |
-| `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`) and `runtime.mjs`                               |
+| Path                                     | What                                                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `src/index.ts`                           | The brand types (root entry)                                                              |
+| `brands/`                                | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into `src/` files |
+| `src/es2024`, `src/es2025`, `src/esnext` | ES lib augmentations (generated); each loads the one below                                |
+| `src/dom/index.ts`                       | DOM-only augmentations (generated)                                                        |
+| `src/shared/web.ts`                      | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom and node     |
+| `src/nodeNN/augmentations.ts`            | Everything one `@types/node` major gets (generated from `brands/node.mts`)                |
+| `src/nodeNN/index.ts`                    | One entry per `@types/node` major; loads its augmentations                                |
+| `src/node/types.ts`                      | Helper types for the node entries                                                         |
+| `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`     |
 
 Each folder has its own `tsconfig.json`, so editors check it against the right `lib` and `@types/node`.
 
-ES entries build on each other in a chain, because ES and web APIs are never removed. Node entries share files as a tree instead: each entry loads the shared files it needs, never another entry. A Node version can remove an API, so when one does, move that overload out of the shared file into the entries of the older versions that still have it. When two or more older versions still agree, they share that copy in a folder named after their range, like `src/node22-24`. When only one version is left using it, move its contents into that entry's folder.
+## Brand tables
 
-## Generated files
+Every `declare global` and `declare module` augmentation in `src/` is generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a generated file is out of date.
 
-`src/es2024/index.ts` is generated from `brands/es2024.mts`; edit the table and run `npm run generate`, which also type-checks the output. `npm test` fails when a generated file is out of date. Each key names an API as code reaches it: `Math.floor` and `Intl.DateTimeFormat.supportedLocalesOf` for a method of a value, `Array#includes` for a method of an interface, `encodeURI` for a global function and `fs.readFileSync` for a module function. An entry lists its branded `signatures`, and the generator restates the original's last signature after them when their parameters differ. It fails with the entry's name when the API is missing upstream.
+Each key names an API as code reaches it:
 
-The other entries are still written by hand and move into tables one by one ([#1](https://github.com/all1ndev/branded-builtins/issues/1)). `brands/node.mts` is a prototype that writes to the ignored `generated/` folder; `node scripts/generate.mjs --compare` compares its output with `src/`.
+| Key                                                      | Brands                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `encodeURI`, `fs.readFileSync`, `Intl.supportedValuesOf` | a global, module or namespace function                      |
+| `Math.floor`, `Intl.DateTimeFormat.supportedLocalesOf`   | a method of the interface a value is typed as               |
+| `Array#includes`, `crypto.Hash#digest`                   | a method of the interface or class named before `#`         |
+| `fs.statSync`, `globalThis.process.hrtime`               | the call signatures of a constant's or property's interface |
+
+A key starts at the module with that name (`fs` finds `"fs"` or `"node:fs"`), else at the global; `globalThis.` skips modules, for a global like `process` that is also a module.
+
+An entry lists its branded `signatures` as they'd follow the API's name, or `returns` to copy every original overload with a returned type swapped for its branded alias. A `"// text"` line among the signatures becomes a comment above the next one, and `comment` goes above the group (above its interface or namespace when the entry is the first one there). A key can hold several entries with different `only` lists when versions need different text.
+
+For every entry and target, the generator:
+
+- finds the original declarations in that target's lib or `@types/node`, and fails with the entry's name when the API is missing, so a table never creates a method upstream doesn't have,
+- writes the overloads in the module that declares the API (`"fs"` in 22 and 24, `"node:fs"` in 26), since augmenting a module that re-exports it would shadow the original overloads,
+- restates the original's last signature after the branded ones when their parameters differ, with `this: never` when the original has other overloads. TypeScript reads the last overload when a function is passed as a value or reflected with `ReturnType`, and `this: never` keeps calls off the copy. `test/overloads.mjs` checks the result,
+- imports every name the signatures use, as upstream's declaration sees it, and writes types upstream keeps private inline.
 
 ## Adding a brand
 
-For the es2024 entry, add a table entry to `brands/es2024.mts` instead of steps 2 and 3.
-
 1. Add the brand type to `src/index.ts`.
-2. Add the overload where every version that has the API loads it. For Node, that's usually `src/node/modules.ts` (or `globals.ts`) plus `src/node22-24/modules.ts`, with the module named as each layout declares it.
-3. If the overload takes narrower input than the original, restate the original's last signature after it, as for `Math.floor`: TypeScript reads the last overload when a function is passed as a value or reflected with `ReturnType`. When the original has other overloads, add `this: never` to the copy so calls skip it, as for `fs.readFileSync`. `test/overloads.mjs` fails on a group that misses this.
-4. Add only APIs the entry's `lib` or `@types/node` already declares. An overload for a missing method silently creates it.
-5. Add a `satisfies` line to the tests, and a `@ts-expect-error` line for the plain case that must stay unbranded.
-6. If the brand claims a runtime fact (a path is absolute, a value is in kilobytes), check it in `test/runtime.mjs`.
-7. List it in `API.md`.
+2. Add an entry to the table of every entry that has the API (`brands/es2024.mts` and up, `dom.mts`, `web.mts` or `node.mts`) and run `npm run generate`.
+3. Add a `satisfies` line to the tests, and a `@ts-expect-error` line for the plain case that must stay unbranded.
+4. If the brand claims a runtime fact (a path is absolute, a value is in kilobytes), check it in `test/runtime.mjs`.
+5. List it in `API.md`.
 
 ## Adding a Node version
 
 1. `npm i -D @typesNN/node@npm:@types/node@NN`
-2. Create `src/nodeNN/index.ts` that loads `src/node/globals.ts` and `src/node/modules.ts`, plus its new APIs. The shared files always follow the newest version: if it changes or removes an API, update the shared overload and give the older entries their own copy of the old one.
-3. Add `src/nodeNN/tsconfig.json` with `typeRoots` pointing at `@typesNN`, and the project to `scripts/build.sh`.
+2. Create `src/nodeNN/index.ts` like the other entries, and `src/nodeNN/tsconfig.json` with `typeRoots` pointing at `@typesNN`. Add the project to `scripts/build.sh`.
+3. Add the target to `scripts/generate.mjs` (and to the `web` target's configs) and run `npm run generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
 4. Add test projects for it to `scripts/test.sh`, and `@ts-expect-error` lines for any API the new version removed.
 5. Add the export to `package.json`, widen the `@types/node` peer range, and add the version to the CI matrix.
