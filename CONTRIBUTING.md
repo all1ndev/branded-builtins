@@ -18,13 +18,22 @@ npm test   # builds dist/, type-checks every test project with TypeScript 7 and 
 | `src/node22-24/modules.ts`               | Module overloads for the older layout, which declares modules under bare names (`"fs"`): 22 and 24 |
 | `src/node/types.ts`                      | Helper types for the node entries                                                                  |
 | `src/node22`, `src/node24`, `src/node26` | One entry per `@types/node` major: the shared files it needs, plus what only that version has      |
+| `brands/`                                | Brand tables that `scripts/generate.mjs` turns into augmentation files (see below)                 |
 | `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`) and `runtime.mjs`                               |
 
 Each folder has its own `tsconfig.json`, so editors check it against the right `lib` and `@types/node`.
 
 ES entries build on each other in a chain, because ES and web APIs are never removed. Node entries share files as a tree instead: each entry loads the shared files it needs, never another entry. A Node version can remove an API, so when one does, move that overload out of the shared file into the entries of the older versions that still have it. When two or more older versions still agree, they share that copy in a folder named after their range, like `src/node22-24`. When only one version is left using it, move its contents into that entry's folder.
 
+## Generated files
+
+`src/es2024/index.ts` is generated from `brands/es2024.mts`; edit the table and run `npm run generate`, which also type-checks the output. `npm test` fails when a generated file is out of date. Each key names an API as code reaches it: `Math.floor` and `Intl.DateTimeFormat.supportedLocalesOf` for a method of a value, `Array#includes` for a method of an interface, `encodeURI` for a global function and `fs.readFileSync` for a module function. An entry lists its branded `signatures`, and the generator restates the original's last signature after them when their parameters differ. It fails with the entry's name when the API is missing upstream.
+
+The other entries are still written by hand and move into tables one by one ([#1](https://github.com/all1ndev/branded-builtins/issues/1)). `brands/node.mts` is a prototype that writes to the ignored `generated/` folder; `node scripts/generate.mjs --compare` compares its output with `src/`.
+
 ## Adding a brand
+
+For the es2024 entry, add a table entry to `brands/es2024.mts` instead of steps 2 and 3.
 
 1. Add the brand type to `src/index.ts`.
 2. Add the overload where every version that has the API loads it. For Node, that's usually `src/node/modules.ts` (or `globals.ts`) plus `src/node22-24/modules.ts`, with the module named as each layout declares it.

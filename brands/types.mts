@@ -13,8 +13,12 @@ export type Entry = (
 			returns: Record<string, string>;
 	  }
 ) & {
-	// Written above the group as a line comment.
+	// Line comments above the group, or above its interface or namespace when the entry is the
+	// first one there.
 	comment?: string;
+	// The targets that have the API, when not all of them do. On any other target the generator
+	// fails when the API is missing.
+	only?: string[];
 };
 
 export type Table = Record<string, Entry>;

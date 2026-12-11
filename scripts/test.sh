@@ -26,3 +26,4 @@ for compiler in typescript typescript5; do
 done
 node test/runtime.mjs
 node test/overloads.mjs
+node scripts/generate.mjs --verify
