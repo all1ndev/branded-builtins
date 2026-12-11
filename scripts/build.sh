@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds dist/ with TypeScript 7. Each node entry is compiled against its own @types/node.
+# Builds packages/branded-builtins/dist with TypeScript 7, then the @types/node copy.
 set -e
 tsc() { node node_modules/typescript/bin/tsc "$@"; }
-rm -rf dist
-for project in src/esnext src/dom src/node; do
+rm -rf packages/branded-builtins/dist
+for project in packages/branded-builtins/src/esnext packages/branded-builtins/src/dom packages/branded-builtins/src/node; do
 	tsc -p "$project"
 done
-# The @types/node copy in packages/node, published as its own package.
+# The @types/node copy in packages/branded-types-node, published as its own package.
 node scripts/generate.mjs types-node

@@ -47,7 +47,7 @@ Requires TypeScript 7.1 or later, and `@types/node` 26 or later.
 
 ## Branded functions and methods
 
-Everything [API.md](https://github.com/all1ndev/branded-builtins/blob/main/API.md#nodejs-all1ndevbranded-types-node) lists for Node.js. Written in place, a branded overload replaces the original with the same parameters instead of being added next to it.
+Everything [API.md](https://github.com/all1ndev/branded-builtins/blob/main/packages/branded-builtins/API.md#nodejs-all1ndevbranded-types-node) lists for Node.js. Written in place, a branded overload replaces the original with the same parameters instead of being added next to it.
 
 ## Branded properties
 

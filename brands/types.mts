@@ -14,7 +14,7 @@ export type Entry = (
 	  }
 	| {
 			// For a key naming an interface or class: each property's branded type, which replaces the
-			// declared one in the @types/node copy (packages/node). Augmentations can't retype a
+			// declared one in the @types/node copy (packages/branded-types-node). Augmentations can't retype a
 			// property, so the augmentation entries skip these.
 			properties: Record<string, string>;
 	  }

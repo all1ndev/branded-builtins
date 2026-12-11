@@ -145,7 +145,7 @@ The global `setTimeout()` and `setInterval()` stay plain: in a project that also
 
 ## Node.js (`@all1ndev/branded-types-node`)
 
-The [`@types/node` copy](packages/node/README.md) has these brands written in place, for `@types/node` 26. Both import names work: `fs` and `node:fs`, `path` and `node:path`, and so on. A branded overload replaces the original with the same parameters, and [some properties](packages/node/README.md#branded-properties) are branded on the types themselves.
+The [`@types/node` copy](../branded-types-node/README.md) has these brands written in place, for `@types/node` 26. Both import names work: `fs` and `node:fs`, `path` and `node:path`, and so on. A branded overload replaces the original with the same parameters, and [some properties](../branded-types-node/README.md#branded-properties) are branded on the types themselves.
 
 ### Paths
 

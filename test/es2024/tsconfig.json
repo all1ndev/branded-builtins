@@ -3,5 +3,5 @@
 	"compilerOptions": {
 		"types": []
 	},
-	"include": ["index.mts", "../../dist/es2024/index.d.ts"]
+	"include": ["index.mts", "../../packages/branded-builtins/dist/es2024/index.d.ts"]
 }

@@ -1,72 +1,21 @@
 {
-	"name": "@all1ndev/branded-builtins",
-	"version": "0.6.0",
-	"description": "Branded types for JavaScript, DOM and Node.js built-in APIs",
-	"keywords": [
-		"typescript",
-		"types",
-		"branded-types",
-		"nominal-types",
-		"declaration-merging",
-		"ts-reset",
-		"node",
-		"dom"
-	],
-	"homepage": "https://github.com/all1ndev/branded-builtins#readme",
-	"bugs": {
-		"url": "https://github.com/all1ndev/branded-builtins/issues"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/all1ndev/branded-builtins.git"
-	},
-	"license": "MIT",
-	"types": "./dist/index.d.ts",
-	"exports": {
-		".": {
-			"types": "./dist/index.d.ts"
-		},
-		"./es2024": {
-			"types": "./dist/es2024/index.d.ts"
-		},
-		"./es2025": {
-			"types": "./dist/es2025/index.d.ts"
-		},
-		"./esnext": {
-			"types": "./dist/esnext/index.d.ts"
-		},
-		"./dom": {
-			"types": "./dist/dom/index.d.ts"
-		},
-		"./node/types": {
-			"types": "./dist/node/types.d.ts"
-		}
-	},
-	"files": [
-		"dist",
-		"API.md"
+	"name": "branded-builtins-workspace",
+	"private": true,
+	"workspaces": [
+		"packages/branded-builtins"
 	],
 	"scripts": {
 		"build": "sh scripts/build.sh",
 		"generate": "node scripts/generate.mjs --check",
-		"prepack": "npm run build",
 		"test": "npm run build && sh scripts/test.sh",
 		"format": "prettier --write --ignore-unknown ."
-	},
-	"peerDependencies": {
-		"@types/node": ">=26.6.0",
-		"typescript": ">=7.1.1-rc"
-	},
-	"peerDependenciesMeta": {
-		"@types/node": {
-			"optional": true
-		}
 	},
 	"devDependencies": {
 		"@all1ndev/prettier-config": "^2.0.0",
 		"@total-typescript/ts-reset": "^0.6.1",
 		"@types26/node": "npm:@types/node@^26.6.0",
 		"prettier": "^3.9.10",
-		"typescript": "^7.1.1-rc"
+		"typescript": "^7.1.1-rc",
+		"@types/node": "file:packages/branded-types-node"
 	}
 }

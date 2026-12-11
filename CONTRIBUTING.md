@@ -2,28 +2,31 @@
 
 ```sh
 npm install
-npm test           # builds dist/, type-checks every test project, runs runtime checks
+npm test           # builds both packages, type-checks every test project, runs runtime checks
 npm run generate   # regenerates the augmentation files and the @types/node copy from brands/, and type-checks them
 ```
 
 ## Layout
 
-| Path                                     | What                                                                                            |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/index.ts`                           | The brand types (root entry)                                                                    |
-| `brands/`                                | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into `src/` files       |
-| `src/es2024`, `src/es2025`, `src/esnext` | ES lib augmentations (generated); each loads the one below                                      |
-| `src/dom/index.ts`                       | DOM-only augmentations (generated)                                                              |
-| `src/shared/web.ts`                      | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom                    |
-| `src/node/types.ts`                      | Helper types the `@types/node` copy imports (`./node/types`)                                    |
-| `packages/node/`                         | `@all1ndev/branded-types-node`: `@types/node` 26 with every node and web brand in place (built) |
-| `test/`                                  | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`           |
+The root is a private npm workspace with the tables, the generator and the tests. It installs `packages/branded-builtins` as `@all1ndev/branded-builtins` and `packages/branded-types-node` as its own `@types/node`, the way a user's project installs them.
+
+| Path                                           | What                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `packages/branded-builtins/`                   | `@all1ndev/branded-builtins`: the brand types and the ES and DOM entries                            |
+| `packages/branded-builtins/src/index.ts`       | The brand types (root entry)                                                                        |
+| `…/src/es2024`, `…/src/es2025`, `…/src/esnext` | ES lib augmentations (generated); each loads the one below                                          |
+| `…/src/dom/index.ts`                           | DOM-only augmentations (generated)                                                                  |
+| `…/src/shared/web.ts`                          | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom                        |
+| `…/src/node/types.ts`                          | Helper types the `@types/node` copy imports (`./node/types`)                                        |
+| `packages/branded-types-node/`                 | `@all1ndev/branded-types-node`: `@types/node` 26 with every node and web brand in place (generated) |
+| `brands/`                                      | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into both packages          |
+| `test/`                                        | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`               |
 
 Each folder has its own `tsconfig.json`, so editors check it against the right `lib` and `@types/node`.
 
 ## Brand tables
 
-Every `declare global` augmentation in `src/` and the `@types/node` copy in `packages/node` are generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a generated file in `src/` is out of date, and rebuilds the copy.
+Every `declare global` augmentation in `packages/branded-builtins/src/` and the `@types/node` copy in `packages/branded-types-node` are generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a committed generated file is out of date, and rebuilds the copy.
 
 Each key names an API as code reaches it:
 
@@ -40,7 +43,7 @@ An entry lists its branded `signatures` as they'd follow the API's name, or `ret
 
 ### The augmentation entries
 
-`brands/es2024.mts` and up, `dom.mts` and `web.mts` become `src/` files. For every entry, the generator:
+`brands/es2024.mts` and up, `dom.mts` and `web.mts` become files in `packages/branded-builtins/src/`. For every entry, the generator:
 
 - finds the original declarations in that target's lib, and fails with the entry's name when the API is missing, so a table never creates a method upstream doesn't have,
 - restates the original's last signature after the branded ones when their parameters differ, with `this: never` when the original has other overloads. TypeScript reads the last overload when a function is passed as a value or reflected with `ReturnType`, and `this: never` keeps calls off the copy. `test/overloads.mjs` checks the result,
@@ -48,7 +51,7 @@ An entry lists its branded `signatures` as they'd follow the API's name, or `ret
 
 ### The `@types/node` copy
 
-`brands/node.mts` and `brands/web.mts` are written into a copy of `@types/node` 26 in `packages/node`, published as `@all1ndev/branded-types-node`:
+`brands/node.mts` and `brands/web.mts` are written into a copy of `@types/node` 26 in `packages/branded-types-node`, published as `@all1ndev/branded-types-node`. Only its README and `package.json` are committed; the workspace needs the `package.json` to install it as `@types/node`.
 
 - `properties`: a declared property gets its type replaced; an inherited one (`Stats#size` comes from `StatsBase<T>`) is redeclared in the type's own interface. Brand only types that APIs return: code that builds these objects needs branded values.
 - `returns`: each matching overload gets its types swapped where it is, so calls pick the same overload as upstream.
@@ -58,21 +61,24 @@ An entry lists its branded `signatures` as they'd follow the API's name, or `ret
 
 ## Adding a brand
 
-1. Add the brand type to `src/index.ts`.
+1. Add the brand type to `packages/branded-builtins/src/index.ts`.
 2. Add an entry to the table of every entry that has the API (`brands/es2024.mts` and up, `dom.mts`, `web.mts` or `node.mts`) and run `npm run generate`.
 3. Add a `satisfies` line to the tests, and a `@ts-expect-error` line for the plain case that must stay unbranded.
 4. If the brand claims a runtime fact (a path is absolute, a value is in kilobytes), check it in `test/runtime.mjs`.
-5. List it in `API.md`.
+5. List it in `packages/branded-builtins/API.md`.
 
 ## Adding a Node version
 
 The copy covers one `@types/node` major. To move it to a new one:
 
-1. `npm i -D @typesNN/node@npm:@types/node@NN`, and point the `types-node` target in `scripts/generate.mjs` (its `from` and `only`), `src/node/tsconfig.json` and `test/root/tsconfig.json` at it.
+1. `npm i -D @typesNN/node@npm:@types/node@NN`, and point the `types-node` target in `scripts/generate.mjs` (its `from` and `only`), `packages/branded-builtins/src/node/tsconfig.json` and `test/root/tsconfig.json` at it.
 2. Run `npm run generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
 3. Add tests for the new APIs, and `@ts-expect-error` lines for any API the new version removed.
-4. Update the `@types/node` peer range in `package.json`.
+4. Update the `@types/node` peer range in `packages/branded-builtins/package.json`.
 
-## Publishing `@all1ndev/branded-types-node`
+## Publishing
 
-`npm run build` writes the copy to `packages/node` from the installed `@types26/node`; only its README is committed. Its version is the `@types/node` version it copies, and it peers on the current version of this package, so publish this package first when both change. To publish a copy for a new `@types/node` release, update `@types26/node`, run `npm test`, then `npm publish packages/node`.
+Bump the version in the package's `package.json`, then publish from the root:
+
+- `npm publish -w packages/branded-builtins`. Its `prepack` runs the root build.
+- `npm publish packages/branded-types-node`, after `npm test`. The copy is built from the installed `@types26/node`, its version is the `@types/node` version it copies, and it peers on the current version of `@all1ndev/branded-builtins`, so publish that first when both change. For a new `@types/node` release, update `@types26/node` and run `npm run generate`, which also updates the copy's committed `package.json`.

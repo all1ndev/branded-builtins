@@ -1,0 +1,29 @@
+{
+	"name": "@all1ndev/branded-types-node",
+	"version": "26.6.0",
+	"description": "@types/node 26.6.0 with branded property types from @all1ndev/branded-builtins. Install it as an npm alias of @types/node.",
+	"keywords": [
+		"typescript",
+		"types",
+		"branded-types",
+		"node"
+	],
+	"homepage": "https://github.com/all1ndev/branded-builtins/tree/main/packages/branded-types-node#readme",
+	"bugs": {
+		"url": "https://github.com/all1ndev/branded-builtins/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/all1ndev/branded-builtins.git",
+		"directory": "packages/branded-types-node"
+	},
+	"license": "MIT",
+	"types": "index.d.ts",
+	"dependencies": {
+		"undici-types": "~8.9.0"
+	},
+	"peerDependencies": {
+		"@all1ndev/branded-builtins": "^0.6.0",
+		"typescript": ">=7.1.1-rc"
+	}
+}
