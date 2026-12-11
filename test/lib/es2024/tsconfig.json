@@ -1,0 +1,10 @@
+{
+	"extends": "../../../tsconfig.base.json",
+	"compilerOptions": {
+		// The lib copies in packages/branded-lib, which the workspace installs as @typescript/lib-*,
+		// instead of the es2024 entry: the same tests must pass.
+		"types": [],
+		"libReplacement": true
+	},
+	"include": ["../../es2024/index.mts", "../index.mts"]
+}

@@ -1,0 +1,10 @@
+{
+	"extends": "../../../tsconfig.base.json",
+	"compilerOptions": {
+		// The lib copies instead of the esnext entry.
+		"types": [],
+		"lib": ["esnext"],
+		"libReplacement": true
+	},
+	"include": ["../../esnext/index.mts", "../../es2024/index.mts"]
+}

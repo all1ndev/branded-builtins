@@ -1,3 +1,4 @@
 package-lock.json
 /packages/branded-types-node/*
 !/packages/branded-types-node/README.md
+/packages/branded-lib/*/

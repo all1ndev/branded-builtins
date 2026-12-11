@@ -65,6 +65,20 @@ const targets = [
 		out: "packages/branded-types-node",
 		packageName: "@all1ndev/branded-types-node",
 	},
+	// Copies of TypeScript's lib files with every ES, DOM and web brand written in place, one package
+	// per lib that has a brand, installed as npm aliases of @typescript/lib-*. Built, not committed.
+	{
+		name: "lib",
+		kind: "copy",
+		tables: ["brands/es2024.mts", "brands/es2025.mts", "brands/esnext.mts", "brands/dom.mts", "brands/web.mts"],
+		only: "lib",
+		config: "packages/branded-builtins/src/dom/tsconfig.json",
+		// Every lib a table brands; the copy comes from the lib folder of the installed TypeScript.
+		lib: ["esnext", "dom"],
+		helpers: {},
+		out: "packages/branded-lib",
+		packagePrefix: "@all1ndev/branded-lib-",
+	},
 ];
 const brandsFile = "packages/branded-builtins/src/index.ts";
 
@@ -582,10 +596,13 @@ const generateWith = async (target, configFile) => {
 // stays a script; every other name must resolve where upstream declares the API. The tables'
 // comments stay out: the copy differs from upstream only in its types.
 const generateCopy = async (target) => {
-	const config = loadConfig(target.config);
+	const loaded = loadConfig(target.config);
+	const config = target.lib
+		? { ...loaded, options: { ...loaded.options, lib: target.lib.map((l) => `lib.${l}.d.ts`) } }
+		: loaded;
 	const project = createProject([], config.options);
-	const { checker, scope } = project;
-	const from = fs.realpathSync(path.join(root, target.from));
+	const { checker, scope, program } = project;
+	const from = target.from ? fs.realpathSync(path.join(root, target.from)) : libFolder(program);
 	const ours = (node) => !path.relative(from, fs.realpathSync(node.getSourceFile().fileName)).startsWith("..");
 	const sameNode = (a, b) => a.getSourceFile().fileName === b.getSourceFile().fileName && a.pos === b.pos;
 	const globalTypes = new Set(
@@ -604,6 +621,50 @@ const generateCopy = async (target) => {
 	let preludes = new Map();
 	const resolveSymbol = (symbol) =>
 		symbol && symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+	const applyEdits = (text, edits) => {
+		for (const [start, end, replacement] of edits.sort((a, b) => b[0] - a[0]))
+			text = text.slice(0, start) + replacement + text.slice(end);
+		return text;
+	};
+	// A prelude alias's type with its type arguments in place of its type parameters, as
+	// `Unbranded<T>` in an Array method becomes the conditional type on that T.
+	const instantiate = ({ parameters, type }, args) => {
+		if (!parameters.length) return type;
+		const wrap = (t) => `type X<${parameters.join(", ")}> = ${t};`;
+		const [before] = wrap("\0").split("\0");
+		const source = parse(wrap(type));
+		const edits = referencedNames(source)
+			.filter(
+				(id) => parameters.includes(id.text) && is.isTypeReferenceNode(id.parent) && !id.parent.typeArguments,
+			)
+			.map((id) => {
+				const arg = args[parameters.indexOf(id.text)];
+				const start = id.getStart(source) - before.length;
+				return [start, id.end - before.length, /^([\w$.]+|"[^"]*")$/.test(arg) ? arg : `(${arg})`];
+			});
+		return applyEdits(type, edits);
+	};
+	// Replaces each prelude alias, its type arguments already qualified, by its qualified type.
+	const expandPreludes = (key, text, wrap) => {
+		const [before] = wrap("\0").split("\0");
+		const source = parse(wrap(text));
+		const edits = [];
+		let covered = 0;
+		for (const id of referencedNames(source)) {
+			const reference = id.parent;
+			if (!preludes.has(id.text) || isLocalTypeParameter(id) || !is.isTypeReferenceNode(reference)) continue;
+			if (reference.getStart(source) < covered) continue;
+			const alias = preludes.get(id.text);
+			const args = (reference.typeArguments ?? []).map((a) => a.getText(source));
+			if (args.length !== alias.parameters.length)
+				fail(key, target.name, `${id.text} takes ${alias.parameters.length} type arguments`);
+			const start = reference.getStart(source) - before.length;
+			edits.push([start, reference.end - before.length, `(${instantiate(alias, args)})`]);
+			covered = reference.end;
+		}
+		// An argument can name another alias.
+		return edits.length ? expandPreludes(key, applyEdits(text, edits), wrap) : text;
+	};
 	const qualify = (key, text, { at, origin = at, wrap = (t) => `type T = ${t};` } = {}) => {
 		const [before] = wrap("\0").split("\0");
 		const source = parse(wrap(text));
@@ -613,7 +674,8 @@ const generateCopy = async (target) => {
 			if (isLocalTypeParameter(id)) continue;
 			const start = id.getStart(source) - before.length;
 			if (modules.has(name)) edits.push([start, start, `import("${modules.get(name)}").`]);
-			else if (preludes.has(name)) edits.push([start, id.end - before.length, `(${preludes.get(name)})`]);
+			// Expanded once its arguments are qualified.
+			else if (preludes.has(name)) continue;
 			else {
 				const resolveAt = (node) =>
 					node &&
@@ -633,10 +695,7 @@ const generateCopy = async (target) => {
 				edits.push([start, start, `import("${block}").`]);
 			}
 		}
-		let result = text;
-		for (const [start, end, replacement] of edits.sort((a, b) => b[0] - a[0]))
-			result = result.slice(0, start) + replacement + result.slice(end);
-		return result;
+		return expandPreludes(key, applyEdits(text, edits), wrap);
 	};
 
 	// Edits per upstream file, and members to add per interface declaration.
@@ -789,8 +848,13 @@ const generateCopy = async (target) => {
 		// out as their types.
 		preludes = new Map();
 		for (const statement of parse(prelude).statements)
-			if (is.isTypeAliasDeclaration(statement))
-				preludes.set(statement.name.text, qualify("prelude", statement.type.getText()));
+			if (is.isTypeAliasDeclaration(statement)) {
+				const parameters = statement.typeParameters?.map((p) => p.name.text) ?? [];
+				const wrap = parameters.length ? (t) => `type X<${parameters.join(", ")}> = ${t};` : undefined;
+				const text = statement.type.getText().replace(/\s*\n\s*/g, " ");
+				const type = qualify("prelude", text, wrap ? { wrap } : {});
+				preludes.set(statement.name.text, { parameters, type });
+			}
 		for (const [key, value] of Object.entries(table)) {
 			const variants = [value].flat().filter((e) => !e.only || e.only.includes(target.only));
 			if (variants.length > 1) fail(key, target.name, "has more than one entry for this target");
@@ -816,6 +880,20 @@ const generateCopy = async (target) => {
 		addEdit(home, { start, end: close, text: `\n${lines.join("\n")}\n${indent}` });
 	}
 
+	const edited = (file, text) => {
+		const sorted = edits.get(file).toSorted((a, b) => b.start - a.start || b.end - a.end);
+		sorted.forEach((edit, i) => {
+			if (i > 0 && edit.end > sorted[i - 1].start)
+				throw new Error(`overlapping edits in ${path.relative(from, file)}`);
+			text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
+		});
+		return text;
+	};
+	// The brands package, which the copy peers on.
+	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/branded-builtins/package.json"), "utf8"));
+	if (!target.from)
+		return { outFile: path.join(root, target.out), files: libPackages(target, edits, edited, pkg), checks, config };
+
 	// Every upstream file but its package.json and README, and the folders for TypeScript 5.6 and 5.7,
 	// which this package doesn't support.
 	const skip = new Set(["package.json", "README.md", "ts5.6", "ts5.7"]);
@@ -829,20 +907,12 @@ const generateCopy = async (target) => {
 		}
 	};
 	walk(from);
-	for (const [file, list] of edits) {
+	for (const file of edits.keys()) {
 		const relative = path.relative(from, fs.realpathSync(file));
-		let text = files.get(relative);
-		const sorted = list.toSorted((a, b) => b.start - a.start || b.end - a.end);
-		sorted.forEach((edit, i) => {
-			if (i > 0 && edit.end > sorted[i - 1].start) throw new Error(`overlapping edits in ${relative}`);
-			text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
-		});
-		files.set(relative, text);
+		files.set(relative, edited(file, files.get(relative)));
 	}
 
 	const upstream = JSON.parse(fs.readFileSync(path.join(from, "package.json"), "utf8"));
-	// The brands package, which the copy peers on.
-	const pkg = JSON.parse(fs.readFileSync(path.join(root, "packages/branded-builtins/package.json"), "utf8"));
 	const manifest = {
 		name: target.packageName,
 		version: upstream.version,
@@ -860,6 +930,99 @@ const generateCopy = async (target) => {
 	return { outFile: path.join(root, target.out), files, checks, config };
 };
 
+// The folder TypeScript loads its lib files from.
+const libFolder = (program) => {
+	const es5 = program.getSourceFileNames().find((f) => path.basename(f) === "lib.es5.d.ts");
+	if (!es5) throw new Error("the program loaded no lib.es5.d.ts");
+	return fs.realpathSync(path.dirname(es5));
+};
+
+// The lib packages: with libReplacement on, TypeScript loads lib.es2015.symbol.wellknown.d.ts from
+// @typescript/lib-es2015/symbol-wellknown, and lib.dom.d.ts from @typescript/lib-dom, falling back to
+// its own file when no package has it. So a package holds only the files a brand edits, under the
+// path TypeScript asks for: "<lib>/<rest of the name, joined with ->.d.ts", or "<lib>/index.d.ts".
+const libPackageFile = (file) => {
+	const [prefix, lib, ...rest] = path
+		.basename(file)
+		.replace(/\.d\.ts$/, "")
+		.split(".");
+	if (prefix !== "lib" || !lib) throw new Error(`${file} is not a lib file`);
+	return { lib, file: `${rest.length ? rest.join("-") : "index"}.d.ts` };
+};
+const typescriptVersion = () =>
+	JSON.parse(fs.readFileSync(path.join(root, "node_modules/typescript/package.json"), "utf8")).version;
+const libPackages = (target, edits, edited, pkg) => {
+	const version = typescriptVersion();
+	const [major, minor] = version.split(".").map(Number);
+	const readme = fs.readFileSync(path.join(root, target.out, "README.md"), "utf8");
+	// TypeScript's license and notice, which Apache-2.0 asks copies to keep.
+	const legal = ["LICENSE", "NOTICE.txt"].map((f) => [
+		f,
+		fs.readFileSync(path.join(root, "node_modules/typescript", f), "utf8"),
+	]);
+	const files = new Map();
+	const libs = new Map();
+	for (const file of edits.keys()) {
+		const { lib, file: name } = libPackageFile(file);
+		files.set(`${lib}/${name}`, edited(file, fs.readFileSync(file, "utf8")));
+		(libs.get(lib) ?? libs.set(lib, []).get(lib)).push(name);
+	}
+	for (const [lib, names] of [...libs].sort(([a], [b]) => a.localeCompare(b))) {
+		if (!readme.includes(`\`${target.packagePrefix}${lib}\``))
+			throw new EntryError(`${target.name}: ${target.out}/README.md doesn't list ${target.packagePrefix}${lib}`);
+		const manifest = {
+			name: `${target.packagePrefix}${lib}`,
+			version,
+			description: `TypeScript ${version}'s "${lib}" lib files with the brands of ${brandsModule} written in. Install it as an npm alias of @typescript/lib-${lib}.`,
+			keywords: ["typescript", "types", "branded-types", "lib"],
+			homepage: `${pkg.homepage.replace(/\/tree\/.*$/, "")}/tree/main/${target.out}#readme`,
+			bugs: pkg.bugs,
+			repository: { ...pkg.repository, directory: `${target.out}/${lib}` },
+			license: "Apache-2.0",
+			...(names.includes("index.d.ts") ? { types: "index.d.ts" } : {}),
+			peerDependencies: {
+				[brandsModule]: `^${pkg.version}`,
+				// Lib files change between minors, so each copy serves one.
+				typescript: `>=${version} <${major}.${minor + 1}.0-0`,
+			},
+		};
+		files.set(`${lib}/package.json`, `${JSON.stringify(manifest, null, "\t")}\n`);
+		files.set(`${lib}/README.md`, readme);
+		for (const [name, text] of legal) files.set(`${lib}/${name}`, text);
+	}
+	return files;
+};
+
+// The files a copy commits: its package.json files, so the workspace can install it.
+const isCommitted = (file) => path.basename(file) === "package.json";
+
+// Fails when a committed package.json differs from the output, and, for the lib packages, when the
+// root package.json doesn't install exactly those packages as @typescript/lib-*.
+const verifyCopy = (target, { outFile: out, files }) => {
+	const errors = [];
+	const committed = [...files.keys()].filter(isCommitted);
+	for (const file of committed) {
+		const current = fs.existsSync(path.join(out, file)) ? fs.readFileSync(path.join(out, file), "utf8") : "";
+		if (current !== files.get(file)) errors.push(`${target.out}/${file} is out of date: run npm run generate`);
+	}
+	if (!target.from) {
+		const libs = committed.map((f) => path.dirname(f));
+		for (const dirent of fs.readdirSync(out, { withFileTypes: true }))
+			if (dirent.isDirectory() && !libs.includes(dirent.name))
+				errors.push(`${target.out}/${dirent.name} has no brands: remove it and its root devDependency`);
+		const { devDependencies } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+		const installed = Object.keys(devDependencies).filter((name) => name.startsWith("@typescript/lib-"));
+		for (const lib of libs)
+			if (devDependencies[`@typescript/lib-${lib}`] !== `file:${target.out}/${lib}`)
+				errors.push(`the root package.json must install ${target.out}/${lib} as @typescript/lib-${lib}`);
+		for (const name of installed)
+			if (!libs.includes(name.slice("@typescript/lib-".length)))
+				errors.push(`the root package.json installs ${name}, which has no brands`);
+	}
+	for (const error of errors) console.error(error);
+	return errors.length === 0;
+};
+
 const writeCopy = ({ outFile: out, files }) => {
 	// Everything but the hand-written README is generated; the package.json is committed too.
 	fs.mkdirSync(out, { recursive: true });
@@ -872,7 +1035,7 @@ const writeCopy = ({ outFile: out, files }) => {
 };
 
 // Type-checks the copy on its own, and that every branded type narrows the one it replaces.
-const checkCopy = (target, { outFile: out, checks, config }) => {
+const checkCopy = (target, { outFile: out, files, checks, config }) => {
 	const file = path.join(path.dirname(empty), "check.mts");
 	fs.writeFileSync(
 		file,
@@ -890,12 +1053,26 @@ const checkCopy = (target, { outFile: out, checks, config }) => {
 	delete options.rootDir;
 	delete options.outDir;
 	// Loaded the way an install loads it, which undici-types' `/// <reference types="node" />` needs:
-	// the workspace installs the copy as its own @types/node.
-	options.typeRoots = [path.join(root, "node_modules/@types")];
-	options.types = ["node"];
+	// the workspace installs the copy as its own @types/node, and each lib package as @typescript/lib-*.
+	if (target.from) {
+		options.typeRoots = [path.join(root, "node_modules/@types")];
+		options.types = ["node"];
+	} else options.libReplacement = true;
 	options.paths = { [brandsModule]: [path.join(root, brandsFile)] };
 	for (const [file, specifier] of Object.entries(target.helpers)) options.paths[specifier] = [path.join(root, file)];
 	const { program } = createProject([file], options);
+	if (!target.from) {
+		const loaded = new Set(program.getSourceFileNames().map((f) => fs.realpathSync(f)));
+		const missing = [...files.keys()]
+			.filter((f) => f.endsWith(".d.ts"))
+			.filter((f) => !loaded.has(fs.realpathSync(path.join(out, f))));
+		if (missing.length) {
+			console.error(
+				`TypeScript didn't load ${missing.join(", ")}: list each package in the root package.json and run npm install`,
+			);
+			return false;
+		}
+	}
 	const diagnostics = [
 		...program.getProgramDiagnostics(),
 		...program.getGlobalDiagnostics(),
@@ -959,14 +1136,9 @@ async function main() {
 		try {
 			if (target.kind === "copy") {
 				const result = await generateCopy(target);
-				// Only the copy's package.json is committed, so the workspace can install it as @types/node.
+				// Only the copy's package.json files are committed, so the workspace can install them.
 				if (flag("--verify")) {
-					const manifest = path.join(result.outFile, "package.json");
-					const current = fs.existsSync(manifest) ? fs.readFileSync(manifest, "utf8") : "";
-					if (current !== result.files.get("package.json")) {
-						console.error(`${path.relative(root, manifest)} is out of date: run npm run generate`);
-						ok = false;
-					}
+					if (!verifyCopy(target, result)) ok = false;
 					continue;
 				}
 				writeCopy(result);

@@ -2,6 +2,8 @@
 
 Every API that returns a brand, grouped by entry. Existing signatures are kept, so plain arguments work as before. Callback APIs are not branded; use the promise versions.
 
+The [lib copies](../branded-lib/README.md) brand every API the `es2024`, `es2025`, `esnext` and `dom` sections list, in the lib file that declares it.
+
 - [Brands](#brands)
 - [`es2024`](#es2024)
 - [`es2025`](#es2025)
