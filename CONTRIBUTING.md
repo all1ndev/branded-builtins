@@ -19,7 +19,7 @@ The root is a private npm workspace with the tables, the generator and the tests
 | `…/src/shared/web.ts`                          | Web APIs both the DOM lib and @types/node declare (generated); loaded by dom                                |
 | `…/src/node/types.ts`                          | Helper types the `@types/node` copy imports (`./node/types`)                                                |
 | `packages/branded-types-node/`                 | `@all1ndev/branded-types-node`: `@types/node` 26 with every node and web brand in place (generated)         |
-| `packages/branded-lib/<lib>/`                  | `@all1ndev/branded-lib-<lib>`: TypeScript's lib files with every ES, DOM and web brand in place (generated) |
+| `packages/branded-lib-<lib>/`                  | `@all1ndev/branded-lib-<lib>`: TypeScript's lib files with every ES, DOM and web brand in place (generated) |
 | `brands/`                                      | Brand tables: where each brand lands. `scripts/generate.mjs` turns them into both packages                  |
 | `test/`                                        | Type-level tests (`satisfies`, `@ts-expect-error`), `runtime.mjs` and `overloads.mjs`                       |
 
@@ -27,7 +27,7 @@ Each folder has its own `tsconfig.json`, so editors check it against the right `
 
 ## Brand tables
 
-Every `declare global` augmentation in `packages/branded-builtins/src/`, the `@types/node` copy in `packages/branded-types-node` and the lib copies in `packages/branded-lib` are generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a committed generated file is out of date, and rebuilds the copy.
+Every `declare global` augmentation in `packages/branded-builtins/src/`, the `@types/node` copy in `packages/branded-types-node` and the lib copies in `packages/branded-lib-*` are generated: edit the table in `brands/`, never the generated file, and run `npm run generate`. `npm test` fails when a committed generated file is out of date, and rebuilds the copy.
 
 Each key names an API as code reaches it:
 
@@ -62,10 +62,10 @@ An entry lists its branded `signatures` as they'd follow the API's name, or `ret
 
 ### The lib copies
 
-`brands/es2024.mts` and up, `dom.mts` and `web.mts` are also written, the same way, into copies of the installed TypeScript's lib files, published as `@all1ndev/branded-lib-<lib>` and installed by users as npm aliases of `@typescript/lib-<lib>`. With `libReplacement` on, TypeScript loads `lib.es2016.array.include.d.ts` from `@typescript/lib-es2016/array-include` and `lib.dom.d.ts` from `@typescript/lib-dom`, and its own file when no package has it, so each package in `packages/branded-lib/<lib>` holds only the files a brand edits, plus a copy of `packages/branded-lib/README.md` and TypeScript's license. Only each `package.json` is committed.
+`brands/es2024.mts` and up, `dom.mts` and `web.mts` are also written, the same way, into copies of the installed TypeScript's lib files, published as `@all1ndev/branded-lib-<lib>` and installed by users as npm aliases of `@typescript/lib-<lib>`. With `libReplacement` on, TypeScript loads `lib.es2016.array.include.d.ts` from `@typescript/lib-es2016/array-include` and `lib.dom.d.ts` from `@typescript/lib-dom`, and its own file when no package has it, so each package in `packages/branded-lib-<lib>` holds only the files a brand edits, plus TypeScript's license and notice and a copy of `scripts/branded-lib-README.md`. Each package's `package.json` and README are committed; edit the README in `scripts/`.
 
 - An entry's `only` list names `lib` for these copies.
-- A brand that lands in a lib with no package yet creates one: add it to the README's table and to the root `devDependencies` as `"@typescript/lib-<lib>": "file:packages/branded-lib/<lib>"`, then `npm install`. `npm test` fails until both list it, and `--check` fails while TypeScript doesn't load it.
+- A brand that lands in a lib with no package yet creates one: add it to the table in `scripts/branded-lib-README.md` and to the root `devDependencies` as `"@typescript/lib-<lib>": "file:packages/branded-lib-<lib>"`, then `npm install`. `npm test` fails until both list it, and `--check` fails while TypeScript doesn't load it.
 - `test/lib` runs the es2024, esnext, dom and node-dom tests against the copies with `libReplacement` on and no entries, and `test/lib/index.mts` checks what only the copies do.
 
 ## Adding a brand
@@ -91,4 +91,4 @@ Bump the version in the package's `package.json`, then publish from the root:
 
 - `npm publish -w packages/branded-builtins`. Its `prepack` runs the root build.
 - `npm publish packages/branded-types-node`, after `npm test`. The copy is built from the installed `@types26/node`, its version is the `@types/node` version it copies, and it peers on the current version of `@all1ndev/branded-builtins`, so publish that first when both change. For a new `@types/node` release, update `@types26/node` and run `npm run generate`, which also updates the copy's committed `package.json`.
-- Each `npm publish packages/branded-lib/<lib>`, after `npm test`. A lib copy's version is the TypeScript version it copies, and it peers on that TypeScript minor and the current version of `@all1ndev/branded-builtins`. For a new TypeScript release, update `typescript` and run `npm run generate`, which updates every committed `package.json`.
+- Each `npm publish packages/branded-lib-<lib>`, after `npm test`. A lib copy's version is the TypeScript version it copies, and it peers on that TypeScript minor and the current version of `@all1ndev/branded-builtins`. For a new TypeScript release, update `typescript` and run `npm run generate`, which updates every committed `package.json`.

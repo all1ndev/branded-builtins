@@ -81,7 +81,7 @@ Each entry includes the ones below it. Never pick an entry above your `lib`: it 
 
 ### Instead of the entries: the lib copies
 
-On TypeScript 7.1, you can install [`@all1ndev/branded-lib-*`](../branded-lib/README.md) instead of the ES and DOM entries: copies of TypeScript's lib files with the same brands written in place, which TypeScript loads with `libReplacement`. They need one npm alias per lib and an update with every TypeScript minor, and in return a branded overload replaces its original instead of joining it.
+On TypeScript 7.1, you can install [`@all1ndev/branded-lib-*`](../branded-lib-es5/README.md) instead of the ES and DOM entries: copies of TypeScript's lib files with the same brands written in place, which TypeScript loads with `libReplacement`. They need one npm alias per lib and an update with every TypeScript minor, and in return a branded overload replaces its original instead of joining it.
 
 ## Brands
 
@@ -102,7 +102,7 @@ See **[API.md](API.md)** for every branded API.
 
 The ES and DOM entries add overloads to TypeScript's lib through declaration merging. The added overloads take priority over the originals (see [Caveats](#caveats) for one exception), and every original signature stays, so plain arguments still type-check.
 
-Declaration merging can't change a property's type, so the Node brands ship as a copy of `@types/node` with the types rewritten in place instead, and the [lib copies](../branded-lib/README.md) do the same for the ES and DOM brands. A branded overload replaces the original with the same parameters, and properties such as `fs.Stats#size` and `import.meta.dirname` are branded too.
+Declaration merging can't change a property's type, so the Node brands ship as a copy of `@types/node` with the types rewritten in place instead, and the [lib copies](../branded-lib-es5/README.md) do the same for the ES and DOM brands. A branded overload replaces the original with the same parameters, and properties such as `fs.Stats#size` and `import.meta.dirname` are branded too.
 
 Brands are erased at compile time.
 

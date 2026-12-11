@@ -76,8 +76,11 @@ const targets = [
 		// Every lib a table brands; the copy comes from the lib folder of the installed TypeScript.
 		lib: ["esnext", "dom"],
 		helpers: {},
-		out: "packages/branded-lib",
+		// Each package goes in packages/branded-lib-<lib>, with a copy of this README.
+		out: "packages",
+		folderPrefix: "branded-lib-",
 		packagePrefix: "@all1ndev/branded-lib-",
+		readme: "scripts/branded-lib-README.md",
 	},
 ];
 const brandsFile = "packages/branded-builtins/src/index.ts";
@@ -954,7 +957,7 @@ const typescriptVersion = () =>
 const libPackages = (target, edits, edited, pkg) => {
 	const version = typescriptVersion();
 	const [major, minor] = version.split(".").map(Number);
-	const readme = fs.readFileSync(path.join(root, target.out, "README.md"), "utf8");
+	const readme = fs.readFileSync(path.join(root, target.readme), "utf8");
 	// TypeScript's license and notice, which Apache-2.0 asks copies to keep.
 	const legal = ["LICENSE", "NOTICE.txt"].map((f) => [
 		f,
@@ -964,20 +967,21 @@ const libPackages = (target, edits, edited, pkg) => {
 	const libs = new Map();
 	for (const file of edits.keys()) {
 		const { lib, file: name } = libPackageFile(file);
-		files.set(`${lib}/${name}`, edited(file, fs.readFileSync(file, "utf8")));
+		files.set(`${target.folderPrefix}${lib}/${name}`, edited(file, fs.readFileSync(file, "utf8")));
 		(libs.get(lib) ?? libs.set(lib, []).get(lib)).push(name);
 	}
 	for (const [lib, names] of [...libs].sort(([a], [b]) => a.localeCompare(b))) {
 		if (!readme.includes(`\`${target.packagePrefix}${lib}\``))
-			throw new EntryError(`${target.name}: ${target.out}/README.md doesn't list ${target.packagePrefix}${lib}`);
+			throw new EntryError(`${target.name}: ${target.readme} doesn't list ${target.packagePrefix}${lib}`);
+		const folder = `${target.folderPrefix}${lib}`;
 		const manifest = {
 			name: `${target.packagePrefix}${lib}`,
 			version,
 			description: `TypeScript ${version}'s "${lib}" lib files with the brands of ${brandsModule} written in. Install it as an npm alias of @typescript/lib-${lib}.`,
 			keywords: ["typescript", "types", "branded-types", "lib"],
-			homepage: `${pkg.homepage.replace(/\/tree\/.*$/, "")}/tree/main/${target.out}#readme`,
+			homepage: `${pkg.homepage.replace(/\/tree\/.*$/, "")}/tree/main/${target.out}/${folder}#readme`,
 			bugs: pkg.bugs,
-			repository: { ...pkg.repository, directory: `${target.out}/${lib}` },
+			repository: { ...pkg.repository, directory: `${target.out}/${folder}` },
 			license: "Apache-2.0",
 			...(names.includes("index.d.ts") ? { types: "index.d.ts" } : {}),
 			peerDependencies: {
@@ -986,48 +990,57 @@ const libPackages = (target, edits, edited, pkg) => {
 				typescript: `>=${version} <${major}.${minor + 1}.0-0`,
 			},
 		};
-		files.set(`${lib}/package.json`, `${JSON.stringify(manifest, null, "\t")}\n`);
-		files.set(`${lib}/README.md`, readme);
-		for (const [name, text] of legal) files.set(`${lib}/${name}`, text);
+		files.set(`${folder}/package.json`, `${JSON.stringify(manifest, null, "\t")}\n`);
+		files.set(`${folder}/README.md`, readme);
+		for (const [name, text] of legal) files.set(`${folder}/${name}`, text);
 	}
 	return files;
 };
 
-// The files a copy commits: its package.json files, so the workspace can install it.
-const isCommitted = (file) => path.basename(file) === "package.json";
+// The files a copy commits, so the workspace can install it and GitHub shows each lib package's
+// README: every package.json, and the lib packages' READMEs.
+const isCommitted = (target, file) =>
+	path.basename(file) === "package.json" || (!target.from && path.basename(file) === "README.md");
+// What a copy generates in its folder: all of packages/branded-types-node but its hand-written
+// README, or every packages/branded-lib-* folder.
+const isGenerated = (target, name) => (target.from ? name !== "README.md" : name.startsWith(target.folderPrefix));
 
-// Fails when a committed package.json differs from the output, and, for the lib packages, when the
-// root package.json doesn't install exactly those packages as @typescript/lib-*.
+// Fails when a committed file differs from the output, and, for the lib packages, when a folder has
+// no package or the root package.json doesn't install exactly the packages as @typescript/lib-*.
 const verifyCopy = (target, { outFile: out, files }) => {
 	const errors = [];
-	const committed = [...files.keys()].filter(isCommitted);
+	const committed = [...files.keys()].filter((f) => isCommitted(target, f));
 	for (const file of committed) {
 		const current = fs.existsSync(path.join(out, file)) ? fs.readFileSync(path.join(out, file), "utf8") : "";
 		if (current !== files.get(file)) errors.push(`${target.out}/${file} is out of date: run npm run generate`);
 	}
 	if (!target.from) {
-		const libs = committed.map((f) => path.dirname(f));
-		for (const dirent of fs.readdirSync(out, { withFileTypes: true }))
-			if (dirent.isDirectory() && !libs.includes(dirent.name))
-				errors.push(`${target.out}/${dirent.name} has no brands: remove it and its root devDependency`);
+		const folders = new Set(committed.map((f) => path.dirname(f)));
+		for (const name of fs.readdirSync(out))
+			if (isGenerated(target, name) && !folders.has(name))
+				errors.push(`${target.out}/${name} has no brands: remove it and its root devDependency`);
 		const { devDependencies } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-		const installed = Object.keys(devDependencies).filter((name) => name.startsWith("@typescript/lib-"));
-		for (const lib of libs)
-			if (devDependencies[`@typescript/lib-${lib}`] !== `file:${target.out}/${lib}`)
-				errors.push(`the root package.json must install ${target.out}/${lib} as @typescript/lib-${lib}`);
-		for (const name of installed)
-			if (!libs.includes(name.slice("@typescript/lib-".length)))
+		const libOf = (folder) => folder.slice(target.folderPrefix.length);
+		for (const folder of folders)
+			if (devDependencies[`@typescript/lib-${libOf(folder)}`] !== `file:${target.out}/${folder}`)
+				errors.push(
+					`the root package.json must install ${target.out}/${folder} as @typescript/lib-${libOf(folder)}`,
+				);
+		for (const name of Object.keys(devDependencies))
+			if (
+				name.startsWith("@typescript/lib-") &&
+				!folders.has(target.folderPrefix + name.slice("@typescript/lib-".length))
+			)
 				errors.push(`the root package.json installs ${name}, which has no brands`);
 	}
 	for (const error of errors) console.error(error);
 	return errors.length === 0;
 };
 
-const writeCopy = ({ outFile: out, files }) => {
-	// Everything but the hand-written README is generated; the package.json is committed too.
+const writeCopy = (target, { outFile: out, files }) => {
 	fs.mkdirSync(out, { recursive: true });
 	for (const name of fs.readdirSync(out))
-		if (name !== "README.md") fs.rmSync(path.join(out, name), { recursive: true });
+		if (isGenerated(target, name)) fs.rmSync(path.join(out, name), { recursive: true });
 	for (const [file, text] of files) {
 		fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
 		fs.writeFileSync(path.join(out, file), text);
@@ -1136,13 +1149,13 @@ async function main() {
 		try {
 			if (target.kind === "copy") {
 				const result = await generateCopy(target);
-				// Only the copy's package.json files are committed, so the workspace can install them.
+				// Only the copies' package.json files and the lib READMEs are committed.
 				if (flag("--verify")) {
 					if (!verifyCopy(target, result)) ok = false;
 					continue;
 				}
-				writeCopy(result);
-				console.log(`wrote ${target.out}`);
+				writeCopy(target, result);
+				console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
 				if (flag("--check") && !checkCopy(target, result)) ok = false;
 				continue;
 			}

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Types-only packages that brand JavaScript, DOM and Node.js built-ins: `packages/branded-builtins` through declaration merging, `packages/branded-types-node` as a copy of `@types/node`, `packages/branded-lib/*` as copies of TypeScript's lib files. The root is a private npm workspace.
+Types-only packages that brand JavaScript, DOM and Node.js built-ins: `packages/branded-builtins` through declaration merging, `packages/branded-types-node` as a copy of `@types/node`, `packages/branded-lib-*` as copies of TypeScript's lib files. The root is a private npm workspace.
 
 ## Where to look
 

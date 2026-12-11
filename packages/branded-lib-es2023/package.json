@@ -1,0 +1,25 @@
+{
+	"name": "@all1ndev/branded-lib-es2023",
+	"version": "7.1.1-rc",
+	"description": "TypeScript 7.1.1-rc's \"es2023\" lib files with the brands of @all1ndev/branded-builtins written in. Install it as an npm alias of @typescript/lib-es2023.",
+	"keywords": [
+		"typescript",
+		"types",
+		"branded-types",
+		"lib"
+	],
+	"homepage": "https://github.com/all1ndev/branded-builtins/tree/main/packages/branded-lib-es2023#readme",
+	"bugs": {
+		"url": "https://github.com/all1ndev/branded-builtins/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/all1ndev/branded-builtins.git",
+		"directory": "packages/branded-lib-es2023"
+	},
+	"license": "Apache-2.0",
+	"peerDependencies": {
+		"@all1ndev/branded-builtins": "^0.6.0",
+		"typescript": ">=7.1.1-rc <7.2.0-0"
+	}
+}
