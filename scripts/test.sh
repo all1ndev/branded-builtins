@@ -16,4 +16,5 @@ for project in $projects; do
 	node node_modules/typescript/bin/tsc -p "$project"
 done
 node test/runtime.mjs
+node test/versions.mjs
 node scripts/generate.mjs --verify

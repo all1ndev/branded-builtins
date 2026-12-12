@@ -16,6 +16,7 @@ import path from "node:path";
 import { SyntaxKind } from "typescript/ast";
 import * as is from "typescript/ast/is";
 import { API, formatDiagnostics, SymbolFlags, TypeFormatFlags } from "typescript/sync";
+import { copyVersion } from "./versions.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
@@ -792,16 +793,10 @@ const libPackages = (target, edits, edited, pkg) => {
 	return files;
 };
 
-// A copy's version, as DefinitelyTyped versions @types packages: the major and minor are upstream's,
-// and the patch counts the copy's releases in that minor. It goes up whenever what the copy publishes
-// changes (upstream's files, a brand, a dependency range), so a brand ships without waiting for an
-// upstream release. A prerelease upstream (7.1.1-rc) keeps its identifier, so the copy publishes under
-// the same dist-tag. Each package.json keeps the hash of what its version publishes. The README stays
-// out of the hash, since its install snippet names every copy's version.
-//
-// A changed copy moves one past its version on main, which merging releases, so a branch that runs
-// this again keeps one bump. Without main (a shallow CI checkout), the committed package.json is the
-// reference: CI only verifies it, or regenerates on main.
+// Each package.json keeps the hash of what its version publishes (see scripts/versions.mjs). The
+// README stays out of the hash, since its install snippet names every copy's version. Without main (a
+// shallow CI checkout), the committed package.json is the reference: CI only verifies it, or
+// regenerates on main.
 const versions = new Map();
 const onMain = (file) => {
 	try {
@@ -814,19 +809,13 @@ const onMain = (file) => {
 	} catch {}
 };
 const versioned = (folder, manifest, upstream, published) => {
-	const [, major, minor, prerelease = ""] = upstream.match(/^(\d+)\.(\d+)\.\d+(-.+)?$/);
 	const hash = crypto.createHash("sha256").update(JSON.stringify(manifest));
 	for (const [file, text] of [...published].filter(([f]) => f !== "README.md").sort(([a], [b]) => (a < b ? -1 : 1)))
 		hash.update(`\0${file}\0${text}`);
 	const contentHash = hash.digest("hex");
 	const file = path.join(root, folder, "package.json");
 	const committed = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-	const next = (base) => {
-		const [, baseMajor, baseMinor, patch] = base.version?.match(/^(\d+)\.(\d+)\.(\d+)/) ?? [];
-		if (baseMajor !== major || baseMinor !== minor) return `${major}.${minor}.0${prerelease}`;
-		return base.contentHash === contentHash ? base.version : `${major}.${minor}.${Number(patch) + 1}${prerelease}`;
-	};
-	const version = committed.contentHash === contentHash ? committed.version : next(onMain(file) ?? committed);
+	const version = copyVersion({ upstream, contentHash, committed, main: () => onMain(file) });
 	versions.set(manifest.name, version);
 	const { name, ...rest } = manifest;
 	return `${JSON.stringify({ name, version, ...rest, contentHash }, null, "\t")}\n`;
