@@ -74,8 +74,8 @@ jobs:
             # Logs the installed versions. A new major is outside the devDependency ranges, which npm ls
             # reports as invalid, so its exit code is ignored.
             - run: npm ls @types26/node typescript || true
-            # The copies are versioned after what they copy, so a new release changes their committed
-            # package.json files. Regenerating updates them, and still fails when an entry no longer
+            # A new release changes what the copies publish, and so their committed package.json files.
+            # Regenerating updates them, and still fails when an entry no longer
             # matches its upstream or a brand lands in a lib with no package.
             - run: npm run generate
             - run: npm test
