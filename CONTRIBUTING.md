@@ -1,14 +1,23 @@
 # Contributing
 
 ```sh
-npm install
-npm test           # builds every package, type-checks every test project, runs runtime checks
-npm run generate   # regenerates the @types/node copy and the lib copies from brands/, and type-checks them
+pnpm install
+pnpm test       # builds every package, type-checks every test project, runs runtime checks
+pnpm generate   # regenerates the @types/node copy and the lib copies from brands/, and type-checks them
 ```
+
+The repo uses pnpm, at the version in `package.json`'s `packageManager` field. On Node.js 25 and later, which no longer ship Corepack, install it with `mise use -g pnpm@<version>` or `npm i -g pnpm@<version>`.
 
 ## Layout
 
-The root is a private npm workspace with the tables, the generator and the tests. It installs `packages/builtins` as `@branded-types/builtins`, `packages/node` as its own `@types/node` and each lib copy as its own `@typescript/lib-*`, the way a user's project installs them.
+The root is a private pnpm workspace with the tables, the generator and the tests. It installs `packages/builtins` as `@branded-types/builtins`, `packages/node` as its own `@types/node` and each lib copy as its own `@typescript/lib-*` through `workspace:` aliases, the way a user's project installs them.
+
+[`pnpm-workspace.yaml`](pnpm-workspace.yaml) is strict on purpose, so a dependency the repo only gets by accident fails here before it fails for a user:
+
+- Nothing is hoisted (`hoist: false`, `publicHoistPattern: []`): a package resolves only what it declares, and the root only what the root `package.json` lists.
+- Peers aren't installed for you (`autoInstallPeers: false`), and an unmet one fails the install (`strictPeerDependencies`).
+- `engineStrict`, and `verifyDepsBeforeRun: error`, so `pnpm test` refuses to run against a stale install.
+- Supply chain: no git or tarball subdependencies (`blockExoticSubdeps`), no version that lost the provenance an earlier one had (`trustPolicy: no-downgrade`), no version less than a day old (`minimumReleaseAge`, failing rather than falling back), and no install scripts (`allowBuilds: {}`).
 
 | Path                             | What                                                                                                     |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -24,7 +33,7 @@ Each folder has its own `tsconfig.json`, so editors check it against the right `
 
 ## Brand tables
 
-The `@types/node` copy in `packages/node` and the lib copies in `packages/lib-*` are generated: edit the table in `brands/`, never the generated files, and run `npm run generate`. `npm test` rebuilds the copies, and fails when a committed file of theirs is out of date.
+The `@types/node` copy in `packages/node` and the lib copies in `packages/lib-*` are generated: edit the table in `brands/`, never the generated files, and run `pnpm generate`. `pnpm test` rebuilds the copies, and fails when a committed file of theirs is out of date.
 
 Each key names an API as code reaches it:
 
@@ -59,13 +68,13 @@ An entry's `only` list names `node26` for this copy.
 `brands/es2024.mts` and up, `dom.mts` and `web.mts` are written into copies of the installed TypeScript's lib files, published as `@branded-types/lib-<lib>` and installed by users as npm aliases of `@typescript/lib-<lib>`. With `libReplacement` on, TypeScript loads `lib.es2016.array.include.d.ts` from `@typescript/lib-es2016/array-include` and `lib.dom.d.ts` from `@typescript/lib-dom`, and its own file when no package has it, so each package in `packages/lib-<lib>` holds only the files a brand edits, plus TypeScript's license and notice and a copy of `scripts/lib-README.md`. Each package's `package.json` and README are committed; edit the README in `scripts/`.
 
 - An entry's `only` list names `lib` for these copies.
-- A brand that lands in a lib with no package yet creates one: add it to the table in `scripts/lib-README.md` and to the root `devDependencies` as `"@typescript/lib-<lib>": "file:packages/lib-<lib>"`, then `npm install`. `npm test` fails until both list it, and `--check` fails while TypeScript doesn't load it.
+- A brand that lands in a lib with no package yet creates one: add it to the table in `scripts/lib-README.md` and to the root `devDependencies` as `"@typescript/lib-<lib>": "workspace:@branded-types/lib-<lib>@*"`, then `pnpm install`. `pnpm test` fails until both list it, and `--check` fails while TypeScript doesn't load it.
 - Every test project but `test/root` turns on `libReplacement`, so it runs against the copies the workspace installs.
 
 ## Adding a brand
 
 1. Add the brand type to `packages/builtins/src/index.ts`.
-2. Add an entry to every table whose upstream has the API (`brands/es2024.mts` and up, `dom.mts`, `web.mts` or `node.mts`) and run `npm run generate`.
+2. Add an entry to every table whose upstream has the API (`brands/es2024.mts` and up, `dom.mts`, `web.mts` or `node.mts`) and run `pnpm generate`.
 3. Add a `satisfies` line to the tests, and a `@ts-expect-error` line for the plain case that must stay unbranded.
 4. If the brand claims a runtime fact (a path is absolute, a value is in kilobytes), check it in `test/runtime.mjs`.
 5. List it in `packages/builtins/API.md`.
@@ -74,17 +83,17 @@ An entry's `only` list names `node26` for this copy.
 
 The copy covers one `@types/node` major. To move it to a new one:
 
-1. `npm i -D @typesNN/node@npm:@types/node@NN`, and point the `types-node` target in `scripts/generate.mjs` (its `from` and `only`), `packages/builtins/src/tsconfig.json` (its `typeRoots`) and `test/root/tsconfig.json` at it.
-2. Run `npm run generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
+1. `pnpm add -D @typesNN/node@npm:@types/node@NN`, and point the `types-node` target in `scripts/generate.mjs` (its `from` and `only`), `packages/builtins/src/tsconfig.json` (its `typeRoots`) and `test/root/tsconfig.json` at it.
+2. Run `pnpm generate`. An entry the new version changed or removed fails with its name: give it an `only` list, or a second entry for the new version.
 3. Add tests for the new APIs, and `@ts-expect-error` lines for any API the new version removed.
 
 ## Publishing
 
-Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflows/release.yml) runs on every push to `main` that changes a `packages/*/package.json` (and on demand from the Actions tab). It runs `npm ci` and `npm test`, which builds the copies, then [`scripts/publish.sh`](scripts/publish.sh) publishes each package whose version isn't on npm yet, `@branded-types/builtins` first since the copies peer on its current version, and skips the rest, so a rerun is safe. A prerelease publishes under its first identifier (`7.1.1-rc` under `rc`), which keeps `latest` on a stable release; while a package has no stable release, it publishes under `latest`, so an install without a version gets the newest one. It publishes through npm trusted publishing: no token, and npm attaches provenance. `sh scripts/publish.sh --dry-run` shows what a run would publish.
+Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflows/release.yml) runs on every push to `main` that changes a `packages/*/package.json` (and on demand from the Actions tab). It runs `pnpm install --frozen-lockfile` and `pnpm test`, which builds the copies, then [`scripts/publish.sh`](scripts/publish.sh) publishes each package whose version isn't on npm yet, `@branded-types/builtins` first since the copies peer on its current version, and skips the rest, so a rerun is safe. A prerelease publishes under its first identifier (`7.1.1-rc` under `rc`), which keeps `latest` on a stable release; while a package has no stable release, it publishes under `latest`, so an install without a version gets the newest one. It publishes through npm trusted publishing: no token, and npm attaches provenance. `sh scripts/publish.sh --dry-run` shows what a run would publish.
 
-- `@branded-types/builtins`: bump the version in `packages/builtins/package.json` in a PR, then run `npm run generate`, which moves the copies' peer on it, and so their versions (see the next item). Merging publishes it, then the copies.
-- `@branded-types/node` and `@branded-types/lib-*`: versions follow DefinitelyTyped's scheme ([`scripts/versions.mjs`](scripts/versions.mjs), with its cases in [`test/versions.mjs`](test/versions.mjs)). The major and minor are upstream's, and the patch counts the copy's releases in that minor. Each `package.json` keeps a `contentHash` of what the copy publishes (all but its README), and `npm run generate` moves a copy whose hash changed to one past its version on `main`, so a brand change, a new peer range and an upstream release each publish on merge, and rerunning it on a branch bumps once. A copy of a prerelease (TypeScript 7.1.1-rc) gets a plain version too, since npm ranges skip prereleases and the install snippets name a range; its description and `typescript` peer range name the prerelease. The lockfile records the versions, so `npm run generate` updates it too, and `npm test` fails on a stale one. When two PRs bump the same copy, the second one's `package.json` conflicts: take `main`'s and run `npm run generate` again. Every Monday [`update.yml`](.github/workflows/update.yml) moves `typescript` and `@types26/node` to the newest versions their ranges in the root `package.json` allow, runs `npm run generate` and `npm test`, and opens or updates a PR on the `update-upstream` branch. Merging it publishes every copy whose version changed. A new TypeScript minor changes the lib copies' peer range and can break a table entry: the PR still opens, with its checks failing. Fix the tables in a PR of your own that includes its changes: each run rewrites the `update-upstream` branch, dropping commits pushed to it.
-- The install snippets in `packages/builtins/README.md`, `packages/node/README.md` and `scripts/lib-README.md` are `npm i` commands that name the copies by range: `@types/node`'s major (`@26`) and TypeScript's minor (`@7.1`). npm saves the version it picks, so a release doesn't change them; a new Node.js major or TypeScript minor does, and `npm run generate` rewrites them from `@types26/node` and `typescript` (`npm test` fails on a stale one).
+- `@branded-types/builtins`: bump the version in `packages/builtins/package.json` in a PR, then run `pnpm generate`, which moves the copies' peer on it, and so their versions (see the next item). Merging publishes it, then the copies.
+- `@branded-types/node` and `@branded-types/lib-*`: versions follow DefinitelyTyped's scheme ([`scripts/versions.mjs`](scripts/versions.mjs), with its cases in [`test/versions.mjs`](test/versions.mjs)). The major and minor are upstream's, and the patch counts the copy's releases in that minor. Each `package.json` keeps a `contentHash` of what the copy publishes (all but its README), and `pnpm generate` moves a copy whose hash changed to one past its version on `main`, so a brand change, a new peer range and an upstream release each publish on merge, and rerunning it on a branch bumps once. A copy of a prerelease (TypeScript 7.1.1-rc) gets a plain version too, since npm ranges skip prereleases and the install snippets name a range; its description and `typescript` peer range name the prerelease. `pnpm-lock.yaml` doesn't record the workspace packages' versions, only their dependencies: when a regenerated copy's dependencies change (upstream moved `undici-types`), `pnpm generate` reinstalls, and `pnpm install --frozen-lockfile` fails on a stale lockfile. When two PRs bump the same copy, the second one's `package.json` conflicts: take `main`'s and run `pnpm generate` again. Every Monday [`update.yml`](.github/workflows/update.yml) moves `typescript` and `@types26/node` to the newest versions their ranges in the root `package.json` allow, runs `pnpm generate` and `pnpm test`, and opens or updates a PR on the `update-upstream` branch. Merging it publishes every copy whose version changed. A new TypeScript minor changes the lib copies' peer range and can break a table entry: the PR still opens, with its checks failing. Fix the tables in a PR of your own that includes its changes: each run rewrites the `update-upstream` branch, dropping commits pushed to it.
+- The install snippets in `packages/builtins/README.md`, `packages/node/README.md` and `scripts/lib-README.md` are `npm i` commands that name the copies by range: `@types/node`'s major (`@26`) and TypeScript's minor (`@7.1`). npm saves the version it picks, so a release doesn't change them; a new Node.js major or TypeScript minor does, and `pnpm generate` rewrites them from `@types26/node` and `typescript` (`pnpm test` fails on a stale one).
 - The same workflow's `latest` job tests the newest releases beyond those ranges (a new `@types/node` or TypeScript major) without opening a PR; moving to one is done by hand (see [Adding a Node version](#adding-a-node-version)).
 
 ### One-time setup

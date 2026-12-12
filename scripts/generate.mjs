@@ -7,7 +7,7 @@
 // Usage: node scripts/generate.mjs [--check] [--verify] [target...]
 //   --check    type-check each copy as an install loads it
 //   --verify   write nothing; fail when a committed file of a copy differs from the output (each
-//              package.json, and the lib packages' READMEs), or package-lock.json doesn't match them
+//              package.json, and the lib packages' READMEs)
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -869,47 +869,32 @@ const syncReadmes = () => {
 		const updated = withVersions(current);
 		if (current === updated) continue;
 		if (flag("--verify")) {
-			console.error(`${file} names old versions: run npm run generate`);
+			console.error(`${file} names old versions: run pnpm generate`);
 			ok = false;
 		} else fs.writeFileSync(path.join(root, file), updated);
 	}
 	return ok;
 };
 
-// The workspace packages whose package-lock.json entry no longer matches their package.json: a copy
-// or the brands package with a new version or range. `npm ci` doesn't check them.
-const staleLockEntries = () => {
-	const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
-	const same = (a, b) =>
-		JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
-	return fs.readdirSync(path.join(root, "packages")).filter((dir) => {
-		const file = path.join(root, "packages", dir, "package.json");
-		if (!fs.existsSync(file)) return false;
-		const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-		const entry = lock.packages[`packages/${dir}`];
-		return (
-			!entry ||
-			entry.version !== pkg.version ||
-			!same(entry.dependencies, pkg.dependencies) ||
-			!same(entry.peerDependencies, pkg.peerDependencies)
-		);
-	});
-};
-// Updates the lockfile when a package changed, so a regenerated copy's new version lands in it.
-const syncLockfile = () => {
-	const stale = staleLockEntries();
-	if (!stale.length) return true;
-	if (flag("--verify")) {
-		console.error(`package-lock.json is out of date for ${stale.join(", ")}: run npm run generate`);
-		return false;
-	}
-	execFileSync("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], {
+// The dependencies of every workspace package. pnpm-lock.yaml records these, but not a package's
+// version or peers, so only a change here makes it stale.
+const workspaceDependencies = () =>
+	JSON.stringify(
+		fs
+			.readdirSync(path.join(root, "packages"))
+			.map((dir) => path.join(root, "packages", dir, "package.json"))
+			.filter((file) => fs.existsSync(file))
+			.map((file) => [file, JSON.parse(fs.readFileSync(file, "utf8")).dependencies ?? {}]),
+	);
+// Installs again when a regenerated copy's dependencies changed (upstream moved undici-types), so the
+// lockfile and node_modules follow it. `pnpm install --frozen-lockfile` fails on a stale lockfile.
+const syncLockfile = (before) => {
+	if (workspaceDependencies() === before) return;
+	execFileSync("pnpm", ["install", "--no-frozen-lockfile"], {
 		cwd: root,
 		stdio: "inherit",
 		shell: process.platform === "win32",
 	});
-	console.log(`updated package-lock.json for ${stale.join(", ")}`);
-	return true;
 };
 
 // The files a copy commits, so the workspace can install it and GitHub shows each lib package's
@@ -917,9 +902,12 @@ const syncLockfile = () => {
 const isCommitted = (target, file) =>
 	path.basename(file) === "package.json" || (!target.from && path.basename(file) === "README.md");
 // What a copy generates in its folder: all of packages/node but its hand-written
-// README and helpers, or every packages/lib-* folder.
+// README and helpers and the node_modules pnpm links its dependencies into, or every packages/lib-*
+// folder.
 const isGenerated = (target, name) =>
-	target.from ? name !== "README.md" && name !== target.helpers : name.startsWith(target.folderPrefix);
+	target.from
+		? name !== "README.md" && name !== target.helpers && name !== "node_modules"
+		: name.startsWith(target.folderPrefix);
 
 // The helpers' module, as text that lands in `folder` (relative to the copy's root) imports it.
 const helpersPlaceholder = "\0helpers";
@@ -938,7 +926,7 @@ const verifyCopy = (target, { outFile: out, files }) => {
 	const committed = [...files.keys()].filter((f) => isCommitted(target, f));
 	for (const file of committed) {
 		const current = fs.existsSync(path.join(out, file)) ? fs.readFileSync(path.join(out, file), "utf8") : "";
-		if (current !== files.get(file)) errors.push(`${target.out}/${file} is out of date: run npm run generate`);
+		if (current !== files.get(file)) errors.push(`${target.out}/${file} is out of date: run pnpm generate`);
 	}
 	if (!target.from) {
 		const folders = new Set(committed.map((f) => path.dirname(f)));
@@ -948,7 +936,7 @@ const verifyCopy = (target, { outFile: out, files }) => {
 		const { devDependencies } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 		const libOf = (folder) => folder.slice(target.folderPrefix.length);
 		for (const folder of folders)
-			if (devDependencies[`@typescript/lib-${libOf(folder)}`] !== `file:${target.out}/${folder}`)
+			if (devDependencies[`@typescript/lib-${libOf(folder)}`] !== `workspace:@branded-types/${folder}@*`)
 				errors.push(
 					`the root package.json must install ${target.out}/${folder} as @typescript/lib-${libOf(folder)}`,
 				);
@@ -1006,7 +994,7 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 			.filter((f) => !loaded.has(fs.realpathSync(path.join(out, f))));
 		if (missing.length) {
 			console.error(
-				`TypeScript didn't load ${missing.join(", ")}: list each package in the root package.json and run npm install`,
+				`TypeScript didn't load ${missing.join(", ")}: list each package in the root package.json and run pnpm install`,
 			);
 			return false;
 		}
@@ -1026,6 +1014,7 @@ await main();
 async function main() {
 	let ok = true;
 	const results = [];
+	const dependencies = workspaceDependencies();
 	for (const target of targets.filter((t) => !selected.length || selected.includes(t.name))) {
 		try {
 			results.push([target, await generateCopy(target)]);
@@ -1047,8 +1036,8 @@ async function main() {
 		console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
 		if (flag("--check") && !checkCopy(target, result)) ok = false;
 	}
-	// After the copies are written, since npm reads their package.json files.
-	if (!syncLockfile()) ok = false;
+	// After the copies are written, since pnpm reads their package.json files.
+	syncLockfile(dependencies);
 	api.close();
 	fs.rmSync(path.dirname(empty), { recursive: true });
 	process.exitCode = ok ? 0 : 1;
