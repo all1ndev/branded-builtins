@@ -35,7 +35,7 @@ Install each package as an npm alias, at the version of your TypeScript, next to
 ```json
 {
 	"devDependencies": {
-		"@branded-types/builtins": "^0.7.0",
+		"@branded-types/builtins": "^0.8.0",
 		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.1-rc",
 		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.1-rc",
 		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.1-rc",

@@ -38,7 +38,7 @@ For `lib: ["es2024", "dom"]` and Node.js:
 ```json
 {
 	"devDependencies": {
-		"@branded-types/builtins": "^0.7.0",
+		"@branded-types/builtins": "^0.8.0",
 		"@types/node": "npm:@branded-types/node@26.6.12",
 		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.1-rc",
 		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.1-rc",
@@ -83,7 +83,7 @@ Every `lib` from `es2024` up is supported; older ones are not.
 | 📁 Paths and files | `AbsolutePath`, `FileDescriptor`, `FileMode`                                                               | `path.resolve()`, `process.cwd()`, `fs.openSync()`                            |
 | ⏱️ Time            | `EpochMilliseconds`, `PerformanceTimestamp`, `Milliseconds`, `Seconds`, `Minutes`, `Hours`                 | `Date.now()`, `performance.now()`, `fs.statSync().mtimeMs`                    |
 | 📦 Sizes           | `Bytes`, `Kilobytes`                                                                                       | `fs.statSync().size`, `Buffer.byteLength()`, `process.resourceUsage().maxRSS` |
-| 🔢 Numbers         | `Finite`, `Integer`, `SafeInteger`, `Uint32`, `ZeroBased`, `OneBased`                                      | `Number.isSafeInteger()`, `array.indexOf()`, `util.getCallSites()`            |
+| 🔢 Numbers         | `Finite`, `Integer`, `SafeInteger`, `Uint32`, `ZeroBased`, `OneBased`, `NaN`                               | `Number.isSafeInteger()`, `array.indexOf()`, `util.getCallSites()`            |
 | 🔤 Encodings       | `Hex`, `Base64`, `Json`, `EncodedUriComponent`, `AbsoluteUrl`, `DataUrl`, `IsoUtcString`, `IsoDate`, `Pem` | `hash.digest("hex")`, `JSON.stringify()`, `date.toISOString()`                |
 | 🪪 Identity        | `UUID`, `Uid`, `Gid`, `AsyncId`, `TimerId`                                                                 | `crypto.randomUUID()`, `os.userInfo().uid`, `window.setTimeout()`             |
 | 🌍 Locales         | `LanguageTag`, `TimeZoneId`, `CurrencyCode`                                                                | `Intl.getCanonicalLocales()`, `Temporal.Now.timeZoneId()`                     |
@@ -101,7 +101,7 @@ Brands are erased at compile time.
 
 - **New brands can break inference.** `let p = path.resolve(x); p = "other"` stops compiling, because `p` is now an `AbsolutePath`.
 - **Arithmetic drops brands.** `performance.now() - start` is a plain `number`.
-- **Brands mark the unit, not validity.** `Date.parse("nope")` is still an `EpochMilliseconds` (`NaN`); `Number.isSafeInteger()` narrows a valid one. A string an invalid date gives is in the type instead: `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
+- **Brands mark the unit, not validity, except for `Date`.** `HTMLMediaElement#duration` is a `Seconds` even while it is `NaN`. A `Date` can be invalid, and its types say so: `Date.parse("nope")` is `(EpochMilliseconds & SafeInteger) | NaN` until `Number.isNaN()` rules `NaN` out, and `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
 - **An original overload with a literal parameter wins.** TypeScript tries overloads whose parameters are literal types first, in declaration order, so the DOM's `crypto.subtle.exportKey("jwk")` stays plain.
 - **Values from the host's configuration are only as valid as that configuration.** Node doesn't check `HOME`, `TMPDIR` or `NODE_PATH`, so `os.homedir()`, `os.tmpdir()` and `require.resolve.paths()` can be relative when they are. A default `resolvedOptions().timeZone` or `.locale`, and `Temporal.Now.timeZoneId()`, follow `TZ` and `LANG`: an unset or invalid `TZ` gives `Etc/Unknown`, which `Intl` and Temporal reject, or `undefined`.
 - **`AbsolutePath` is absolute in the path flavor that made it.** `path.win32` on POSIX, or `path.posix` on Windows, gives paths the host's `path.isAbsolute()` rejects.

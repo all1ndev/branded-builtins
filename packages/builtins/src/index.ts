@@ -135,6 +135,8 @@ export type CurrencyCode = Brand<string, "CurrencyCode">;
 /** A time zone identifier: an IANA name or a UTC offset. One read from the host's configuration can be invalid. */
 export type TimeZoneId = Brand<string, "TimeZoneId">;
 
+/** `NaN`, as an invalid date's time value is. `Number.isNaN()` narrows to it, and its false branch drops it from a union. */
+export type NaN = Brand<number, "NaN">;
 /** A number that is not NaN or ±Infinity. */
 export type Finite = Brand<number, "Finite">;
 export type Integer = Brand<number, "Finite" | "Integer">;
