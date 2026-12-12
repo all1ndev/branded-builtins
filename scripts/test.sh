@@ -1,5 +1,6 @@
 #!/bin/sh
-# Type-checks every test project.
+# Type-checks every test project, runs the runtime and version checks, and installs @branded-types/lib
+# with npm and pnpm.
 set -e
 projects="
 test
@@ -18,4 +19,5 @@ for project in $projects; do
 done
 node test/runtime.mjs
 node test/versions.mjs
+node test/install.mjs
 node scripts/generate.mjs --verify

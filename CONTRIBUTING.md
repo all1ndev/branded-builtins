@@ -2,7 +2,7 @@
 
 ```sh
 pnpm install
-pnpm test       # builds every package, type-checks every test project, runs runtime checks
+pnpm test       # builds every package, type-checks every test project, runs runtime checks, installs @branded-types/lib
 pnpm generate   # regenerates the @types/node copy and the lib copies from brands/, and type-checks them
 ```
 
@@ -19,15 +19,16 @@ The root is a private pnpm workspace with the tables, the generator and the test
 - `engineStrict`, and `verifyDepsBeforeRun: error`, so `pnpm test` refuses to run against a stale install.
 - Supply chain: no git or tarball subdependencies (`blockExoticSubdeps`), no version that lost the provenance an earlier one had (`trustPolicy: no-downgrade`), no version less than a day old (`minimumReleaseAge`, failing rather than falling back), and no install scripts (`allowBuilds: {}`).
 
-| Path                             | What                                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `packages/builtins/`             | `@branded-types/builtins`: the brand types                                                               |
-| `packages/builtins/src/index.ts` | The brand types (root entry)                                                                             |
-| `packages/node/`                 | `@branded-types/node`: `@types/node` 26 with every node and web brand in place (generated)               |
-| `packages/node/branded.d.ts`     | Helper types the `@types/node` copy writes its brands with (hand-written)                                |
-| `packages/lib-<lib>/`            | `@branded-types/lib-<lib>`: TypeScript's lib files with every ES, DOM and web brand in place (generated) |
-| `brands/`                        | Brand tables: where each brand lands. `scripts/generate.mjs` writes them into the copies                 |
-| `test/`                          | Type-level tests (`satisfies`, `@ts-expect-error`) against the copies, and `runtime.mjs`                 |
+| Path                             | What                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `packages/builtins/`             | `@branded-types/builtins`: the brand types                                                                    |
+| `packages/builtins/src/index.ts` | The brand types (root entry)                                                                                  |
+| `packages/node/`                 | `@branded-types/node`: `@types/node` 26 with every node and web brand in place (generated)                    |
+| `packages/node/branded.d.ts`     | Helper types the `@types/node` copy writes its brands with (hand-written)                                     |
+| `packages/lib-<lib>/`            | `@branded-types/lib-<lib>`: TypeScript's lib files with every ES, DOM and web brand in place (generated)      |
+| `packages/lib/`                  | `@branded-types/lib`: depends on every lib copy under its `@typescript/lib-*` name (`package.json` generated) |
+| `brands/`                        | Brand tables: where each brand lands. `scripts/generate.mjs` writes them into the copies                      |
+| `test/`                          | Type-level tests (`satisfies`, `@ts-expect-error`) against the copies, and `runtime.mjs`                      |
 
 Each folder has its own `tsconfig.json`, so editors check it against the right `lib` and `@types/node`.
 
@@ -71,6 +72,8 @@ An entry's `only` list names `node26` for this copy.
 - A brand that lands in a lib with no package yet creates one: add it to the table in `scripts/lib-README.md` and to the root `devDependencies` as `"@typescript/lib-<lib>": "workspace:@branded-types/lib-<lib>@*"`, then `pnpm install`. `pnpm test` fails until both list it, and `--check` fails while TypeScript doesn't load it.
 - Every test project but `test/root` turns on `libReplacement`, so it runs against the copies the workspace installs.
 
+`packages/lib` is `@branded-types/lib`, so a user installs one package instead of an alias per lib. `pnpm generate` writes its `package.json`: a dependency on each lib copy at its current version (`"@typescript/lib-es5": "npm:@branded-types/lib-es5@~7.1.3"`), so it bumps whenever a copy does. Its README is hand-written. TypeScript only finds a lib package at the top of the `node_modules` next to `tsconfig.json`, so the bundle works only where the package manager hoists its dependencies there: npm does, and pnpm with `publicHoistPattern: ["@typescript/lib-*"]`. It isn't in the workspace (`pnpm-workspace.yaml` excludes it), since its dependencies name versions that merging publishes; the root installs each copy instead. [`test/install.mjs`](test/install.mjs) packs the copies and installs the bundle with npm and with pnpm, with its dependencies pointed at the tarballs, and fails unless TypeScript loads every copy's files from it.
+
 ## Adding a brand
 
 1. Add the brand type to `packages/builtins/src/index.ts`.
@@ -89,11 +92,11 @@ The copy covers one `@types/node` major. To move it to a new one:
 
 ## Publishing
 
-Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflows/release.yml) runs on every push to `main` that changes a `packages/*/package.json` (and on demand from the Actions tab). It runs `pnpm install --frozen-lockfile` and `pnpm test`, which builds the copies, then [`scripts/publish.sh`](scripts/publish.sh) publishes each package whose version isn't on npm yet, `@branded-types/builtins` first since the copies peer on its current version, and skips the rest, so a rerun is safe. A prerelease publishes under its first identifier (`7.1.1-rc` under `rc`), which keeps `latest` on a stable release; while a package has no stable release, it publishes under `latest`, so an install without a version gets the newest one. It publishes through npm trusted publishing: no token, and npm attaches provenance. `sh scripts/publish.sh --dry-run` shows what a run would publish.
+Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflows/release.yml) runs on every push to `main` that changes a `packages/*/package.json` (and on demand from the Actions tab). It runs `pnpm install --frozen-lockfile` and `pnpm test`, which builds the copies, then [`scripts/publish.sh`](scripts/publish.sh) publishes each package whose version isn't on npm yet, `@branded-types/builtins` first since the copies peer on its current version and `@branded-types/lib` last since it depends on the lib copies, and skips the rest, so a rerun is safe. A prerelease publishes under its first identifier (`7.1.1-rc` under `rc`), which keeps `latest` on a stable release; while a package has no stable release, it publishes under `latest`, so an install without a version gets the newest one. It publishes through npm trusted publishing: no token, and npm attaches provenance. `sh scripts/publish.sh --dry-run` shows what a run would publish.
 
 - `@branded-types/builtins`: bump the version in `packages/builtins/package.json` in a PR, then run `pnpm generate`, which moves the copies' peer on it, and so their versions (see the next item). Merging publishes it, then the copies.
 - `@branded-types/node` and `@branded-types/lib-*`: versions follow DefinitelyTyped's scheme ([`scripts/versions.mjs`](scripts/versions.mjs), with its cases in [`test/versions.mjs`](test/versions.mjs)). The major and minor are upstream's, and the patch counts the copy's releases in that minor. Each `package.json` keeps a `contentHash` of what the copy publishes (all but its README), and `pnpm generate` moves a copy whose hash changed to one past its version on `main`, so a brand change, a new peer range and an upstream release each publish on merge, and rerunning it on a branch bumps once. A copy of a prerelease (TypeScript 7.1.1-rc) gets a plain version too, since npm ranges skip prereleases and the install snippets name a range; its description and `typescript` peer range name the prerelease. `pnpm-lock.yaml` doesn't record the workspace packages' versions, only their dependencies: when a regenerated copy's dependencies change (upstream moved `undici-types`), `pnpm generate` reinstalls, and `pnpm install --frozen-lockfile` fails on a stale lockfile. When two PRs bump the same copy, the second one's `package.json` conflicts: take `main`'s and run `pnpm generate` again. Every Monday [`update.yml`](.github/workflows/update.yml) moves `typescript` and `@types26/node` to the newest versions their ranges in the root `package.json` allow, runs `pnpm generate` and `pnpm test`, and opens or updates a PR on the `update-upstream` branch. Merging it publishes every copy whose version changed. A new TypeScript minor changes the lib copies' peer range and can break a table entry: the PR still opens, with its checks failing. Fix the tables in a PR of your own that includes its changes: each run rewrites the `update-upstream` branch, dropping commits pushed to it.
-- The install snippets in `packages/builtins/README.md`, `packages/node/README.md` and `scripts/lib-README.md` are `npm i` commands that name the copies by range: `@types/node`'s major (`@26`) and TypeScript's minor (`@7.1`). npm saves the version it picks, so a release doesn't change them; a new Node.js major or TypeScript minor does, and `pnpm generate` rewrites them from `@types26/node` and `typescript` (`pnpm test` fails on a stale one).
+- The install snippets in `packages/builtins/README.md`, `packages/node/README.md`, `packages/lib/README.md` and `scripts/lib-README.md` are `npm i` and `pnpm add` commands that name the copies by range: `@types/node`'s major (`@26`) and TypeScript's minor (`@7.1`). npm saves the version it picks, so a release doesn't change them; a new Node.js major or TypeScript minor does, and `pnpm generate` rewrites them from `@types26/node` and `typescript` (`pnpm test` fails on a stale one).
 - The same workflow's `latest` job tests the newest releases beyond those ranges (a new `@types/node` or TypeScript major) without opening a PR; moving to one is done by hand (see [Adding a Node version](#adding-a-node-version)).
 
 ### One-time setup
@@ -101,7 +104,7 @@ Releases publish from CI; don't publish by hand. [`release.yml`](.github/workflo
 Each package trusts `release.yml` in this repository to publish it. With npm 11.15 or later, logged in to an account that can publish the packages and has 2FA on (the first command asks for it; skipping 2FA for the next 5 minutes on that page covers the rest):
 
 ```sh
-for pkg in builtins node lib-dom lib-es5 lib-es2015 lib-es2016 lib-es2017 lib-es2018 lib-es2020 \
+for pkg in builtins node lib lib-dom lib-es5 lib-es2015 lib-es2016 lib-es2017 lib-es2018 lib-es2020 \
 	lib-es2021 lib-es2022 lib-es2023 lib-es2024 lib-es2025 lib-es2026 lib-esnext; do
 	npm trust github "@branded-types/$pkg" --repo all1ndev/branded-types --file release.yml --allow-publish --yes
 	sleep 2
@@ -113,4 +116,4 @@ Optionally, on each package's npm settings page, set publishing access to requir
 
 On GitHub, under Settings → Actions → General → Workflow permissions, allow GitHub Actions to create and approve pull requests, for `update.yml`.
 
-npm can only set up trust for a package that exists: a new lib package (see [The lib copies](#the-lib-copies)) needs its first publish by hand (`npm publish ./packages/lib-<lib>`), then the `npm trust github` command above for it. Until then `release.yml` fails on it, after publishing the packages before it.
+npm can only set up trust for a package that exists (`npm trust` fails with E404 before then): a new package, such as a new lib package (see [The lib copies](#the-lib-copies)), needs its first publish by hand (`npm publish ./packages/<folder>`), then the `npm trust github` command above for it. Until then `release.yml` fails on it, after publishing the packages before it.

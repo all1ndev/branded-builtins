@@ -28,12 +28,31 @@ In the spirit of [`@total-typescript/ts-reset`](https://github.com/total-typescr
 
 ## Install
 
-This package holds the brand types. The brands themselves come with copies of the declarations you already load, each installed as an npm alias in place of the original:
+This package holds the brand types. The brands themselves come with copies of the declarations you already load, each installed in place of the original:
 
-- [`@branded-types/lib-*`](../lib-es5/README.md) for JavaScript and the DOM: TypeScript's lib files with the brands written in, one package per lib, at your TypeScript's major and minor.
+- [`@branded-types/lib`](../lib/README.md) for JavaScript and the DOM, at your TypeScript's major and minor. It installs every [`@branded-types/lib-*`](../lib-es5/README.md) package, TypeScript's lib files with the brands written in, under the `@typescript/lib-*` name TypeScript loads it by.
 - [`@branded-types/node`](../node/README.md) for Node.js: `@types/node` 26 with the brands written in. Override it so that dependencies get the same copy.
 
-With Node.js, at your Node.js major and TypeScript minor, and every lib package whatever your `lib`:
+With Node.js, at your Node.js major and TypeScript minor:
+
+```sh
+npm i -D @branded-types/builtins @branded-types/lib@7.1 @types/node@npm:@branded-types/node@26
+```
+
+TypeScript looks for the lib packages only at the top of the `node_modules` next to your `tsconfig.json`, where npm puts them. pnpm needs a setting for that, in `pnpm-workspace.yaml`:
+
+```yaml
+publicHoistPattern:
+    - "@typescript/lib-*"
+```
+
+then:
+
+```sh
+pnpm add -D @branded-types/builtins @branded-types/lib@7.1 @types/node@npm:@branded-types/node@26
+```
+
+With a package manager that doesn't put them there, such as Yarn Plug'n'Play, or when your project has a `@typescript/lib-*` package of its own, install each lib package as its own alias instead of `@branded-types/lib`:
 
 ```sh
 npm i -D @branded-types/builtins \
@@ -62,6 +81,13 @@ Then point `@types/node` in your dependencies at the same copy, in `package.json
 		"@types/node": "$@types/node"
 	}
 }
+```
+
+With pnpm, in `pnpm-workspace.yaml`:
+
+```yaml
+overrides:
+    "@types/node": "npm:@branded-types/node@26"
 ```
 
 The [lib copies' README](../lib-es5/README.md#packages) explains why every lib package, though TypeScript loads only those for your `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.

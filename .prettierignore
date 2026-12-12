@@ -3,3 +3,4 @@ pnpm-lock.yaml
 !/packages/node/README.md
 !/packages/node/branded.d.ts
 /packages/lib-*/
+/packages/lib/package.json

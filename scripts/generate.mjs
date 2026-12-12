@@ -54,6 +54,9 @@ const targets = [
 		folderPrefix: "lib-",
 		packagePrefix: "@branded-types/lib-",
 		readme: "scripts/lib-README.md",
+		// One package that depends on every lib package under its @typescript/lib-* name, for a package
+		// manager that hoists them where TypeScript looks. Its README is hand-written.
+		bundle: { folder: "lib", packageName: "@branded-types/lib" },
 	},
 ];
 const brandsFile = "packages/builtins/src/index.ts";
@@ -814,7 +817,41 @@ const libPackages = (target, edits, edited, pkg) => {
 	}
 	// After every package has its version, since each README's install snippet names them all.
 	for (const lib of libs.keys()) files.set(`${target.folderPrefix}${lib}/README.md`, withVersions(header + source));
+	files.set(`${target.bundle.folder}/package.json`, bundlePackage(target, libs, files, pkg));
 	return files;
+};
+
+// The bundle depends on each lib package at its version or a later one of the same TypeScript minor,
+// under the name TypeScript loads it by. TypeScript looks for @typescript/lib-* only in the
+// node_modules next to tsconfig.json, so it works where the package manager hoists them there.
+const bundlePackage = (target, libs, files, pkg) => {
+	const version = typescriptVersion();
+	const [major, minor] = version.split(".").map(Number);
+	const dependencies = Object.fromEntries(
+		[...libs.keys()].sort().map((lib) => {
+			const folder = `${target.folderPrefix}${lib}`;
+			const { version: copy } = JSON.parse(files.get(`${folder}/package.json`));
+			return [`@typescript/lib-${lib}`, `npm:${target.packagePrefix}${lib}@~${copy}`];
+		}),
+	);
+	const { folder, packageName } = target.bundle;
+	const manifest = {
+		name: packageName,
+		description: `Every ${target.packagePrefix}* package of TypeScript ${version}, installed as @typescript/lib-*. Needs a package manager that hoists them, such as npm, or pnpm with publicHoistPattern.`,
+		keywords: ["typescript", "types", "branded-types", "lib"],
+		homepage: `${pkg.homepage.replace(/\/tree\/.*$/, "")}/tree/main/${target.out}/${folder}#readme`,
+		bugs: pkg.bugs,
+		repository: { ...pkg.repository, directory: `${target.out}/${folder}` },
+		license: pkg.license,
+		dependencies,
+		// The lib packages' peers, which a package manager resolves from the project above the bundle.
+		peerDependencies: {
+			[brandsModule]: brandsRange(pkg.version),
+			typescript: `>=${version} <${major}.${minor + 1}.0-0`,
+		},
+		publishConfig: { access: "public" },
+	};
+	return versioned(path.join(target.out, folder), manifest, version, new Map());
 };
 
 // Each package.json keeps the hash of what its version publishes (see scripts/versions.mjs). The
@@ -853,14 +890,20 @@ const brandsRange = (version) => {
 // The READMEs whose install snippets name the copies by a range: @types/node's major and TypeScript's
 // major and minor. Only a new one of those changes them, which each run rewrites, and --verify fails
 // on a stale one.
-const versionedReadmes = ["packages/builtins/README.md", "packages/node/README.md", "scripts/lib-README.md"];
+const versionedReadmes = [
+	"packages/builtins/README.md",
+	"packages/node/README.md",
+	"packages/lib/README.md",
+	"scripts/lib-README.md",
+];
 const withVersions = (text) => {
 	const read = (folder) => JSON.parse(fs.readFileSync(path.join(root, folder, "package.json"), "utf8")).version;
 	const [node] = read(targets.find((t) => t.name === "types-node").from).split(".");
 	const [major, minor] = typescriptVersion().split(".");
 	return text
 		.replaceAll(/(npm:@branded-types\/node@)[\w.-]+/g, `$1${node}`)
-		.replaceAll(/(npm:@branded-types\/lib-[a-z0-9]+@)[\w.-]+/g, `$1${major}.${minor}`);
+		.replaceAll(/(npm:@branded-types\/lib-[a-z0-9]+@)[\w.-]+/g, `$1${major}.${minor}`)
+		.replaceAll(/(@branded-types\/lib@)[\w.-]+/g, `$1${major}.${minor}`);
 };
 const syncReadmes = () => {
 	let ok = true;
@@ -877,11 +920,14 @@ const syncReadmes = () => {
 };
 
 // The dependencies of every workspace package. pnpm-lock.yaml records these, but not a package's
-// version or peers, so only a change here makes it stale.
+// version or peers, so only a change here makes it stale. The bundle isn't in the workspace (see
+// pnpm-workspace.yaml).
+const bundleFolders = new Set(targets.filter((t) => t.bundle).map((t) => t.bundle.folder));
 const workspaceDependencies = () =>
 	JSON.stringify(
 		fs
 			.readdirSync(path.join(root, "packages"))
+			.filter((dir) => !bundleFolders.has(dir))
 			.map((dir) => path.join(root, "packages", dir, "package.json"))
 			.filter((file) => fs.existsSync(file))
 			.map((file) => [file, JSON.parse(fs.readFileSync(file, "utf8")).dependencies ?? {}]),
@@ -929,7 +975,7 @@ const verifyCopy = (target, { outFile: out, files }) => {
 		if (current !== files.get(file)) errors.push(`${target.out}/${file} is out of date: run pnpm generate`);
 	}
 	if (!target.from) {
-		const folders = new Set(committed.map((f) => path.dirname(f)));
+		const folders = new Set(committed.map((f) => path.dirname(f)).filter((f) => isGenerated(target, f)));
 		for (const name of fs.readdirSync(out))
 			if (isGenerated(target, name) && !folders.has(name))
 				errors.push(`${target.out}/${name} has no brands: remove it and its root devDependency`);
