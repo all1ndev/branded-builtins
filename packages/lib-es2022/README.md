@@ -22,7 +22,26 @@ Install all of them, whatever your `lib` setting. A `lib` loads every earlier on
 
 ## Install
 
-Install each package as an npm alias at your TypeScript's major and minor, next to `@branded-types/builtins`:
+[`@branded-types/lib`](https://github.com/all1ndev/branded-types/tree/main/packages/lib#readme) installs them all, at your TypeScript's major and minor, next to `@branded-types/builtins`:
+
+```sh
+npm i -D @branded-types/builtins @branded-types/lib@7.1
+```
+
+TypeScript looks for each package only at the top of the `node_modules` next to your `tsconfig.json`, where npm puts them. pnpm needs a setting for that, in `pnpm-workspace.yaml`:
+
+```yaml
+publicHoistPattern:
+    - "@typescript/lib-*"
+```
+
+then:
+
+```sh
+pnpm add -D @branded-types/builtins @branded-types/lib@7.1
+```
+
+With a package manager that doesn't put them there, such as Yarn Plug'n'Play, or when your project has a `@typescript/lib-*` package of its own, install each package as an npm alias instead:
 
 ```sh
 npm i -D @branded-types/builtins \
@@ -53,7 +72,7 @@ Turn on `libReplacement`:
 }
 ```
 
-TypeScript looks for the packages in the `node_modules` next to your `tsconfig.json`. With Node.js, add [`@branded-types/node`](https://github.com/all1ndev/branded-types/tree/main/packages/node#readme) as usual. Requires TypeScript 7.1.
+With Node.js, add [`@branded-types/node`](https://github.com/all1ndev/branded-types/tree/main/packages/node#readme) as usual. Requires TypeScript 7.1.
 
 ## Branded APIs
 
@@ -61,8 +80,8 @@ Everything [API.md](https://github.com/all1ndev/branded-types/blob/main/packages
 
 ## Caveats
 
-- **One TypeScript minor per version.** Lib files change between minors, so each version peers on the TypeScript minor it was copied from. Update the aliases with TypeScript.
-- **One alias per lib.** TypeScript looks up one package per lib name, so there's no single package to install.
+- **One TypeScript minor per version.** Lib files change between minors, so each version peers on the TypeScript minor it was copied from. Update them with TypeScript.
+- **One package per lib.** TypeScript looks up one package per lib name, at the top of `node_modules`. `@branded-types/lib` only installs them there, so a lib the package manager can't put there (your project has its own `@typescript/lib-*` at another version) keeps its plain types.
 
 ## License
 
