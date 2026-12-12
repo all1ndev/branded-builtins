@@ -18,16 +18,18 @@ Versions follow DefinitelyTyped's scheme: the major and minor are `@types/node`'
 
 ## Install
 
-Install it in place of `@types/node`, as an npm alias, next to `@branded-types/builtins`. Add an override so that dependencies get the same copy:
+Install it in place of `@types/node`, as an npm alias at your Node.js major, next to `@branded-types/builtins`:
+
+```sh
+npm i -D @branded-types/builtins @types/node@npm:@branded-types/node@26
+```
+
+Add an override so that dependencies get the same copy, in `package.json`:
 
 ```json
 {
-	"devDependencies": {
-		"@branded-types/builtins": "^0.9.0",
-		"@types/node": "npm:@branded-types/node@26.6.14"
-	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.14"
+		"@types/node": "$@types/node"
 	}
 }
 ```

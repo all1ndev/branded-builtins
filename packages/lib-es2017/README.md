@@ -30,25 +30,21 @@ A lib whose package you leave out keeps its plain types.
 
 ## Install
 
-Install each package as an npm alias, at a version with your TypeScript's major and minor, next to `@branded-types/builtins`. For `lib: ["es2024", "dom"]`:
+Install each package as an npm alias at your TypeScript's major and minor, next to `@branded-types/builtins`. For `lib: ["es2024", "dom"]`:
 
-```json
-{
-	"devDependencies": {
-		"@branded-types/builtins": "^0.9.0",
-		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.3-rc",
-		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.3-rc",
-		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.3-rc",
-		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.3-rc",
-		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.3-rc",
-		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.3-rc",
-		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.3-rc",
-		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.3-rc",
-		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.3-rc",
-		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.3-rc",
-		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.3-rc"
-	}
-}
+```sh
+npm i -D @branded-types/builtins \
+  @typescript/lib-es5@npm:@branded-types/lib-es5@7.1 \
+  @typescript/lib-es2015@npm:@branded-types/lib-es2015@7.1 \
+  @typescript/lib-es2016@npm:@branded-types/lib-es2016@7.1 \
+  @typescript/lib-es2017@npm:@branded-types/lib-es2017@7.1 \
+  @typescript/lib-es2018@npm:@branded-types/lib-es2018@7.1 \
+  @typescript/lib-es2020@npm:@branded-types/lib-es2020@7.1 \
+  @typescript/lib-es2021@npm:@branded-types/lib-es2021@7.1 \
+  @typescript/lib-es2022@npm:@branded-types/lib-es2022@7.1 \
+  @typescript/lib-es2023@npm:@branded-types/lib-es2023@7.1 \
+  @typescript/lib-es2024@npm:@branded-types/lib-es2024@7.1 \
+  @typescript/lib-dom@npm:@branded-types/lib-dom@7.1
 ```
 
 Turn on `libReplacement`:

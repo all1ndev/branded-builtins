@@ -17,12 +17,14 @@ assert.equal(after(node, "26.6.14", "b"), "26.6.14");
 assert.equal(after(node, "26.7.0", "b"), "26.7.0");
 assert.equal(after(node, "27.0.0", "b"), "27.0.0");
 
-// A prerelease keeps its identifier; the final release drops it.
-assert.equal(after(lib, "7.1.1-rc", "b"), "7.1.3-rc");
+// A copy of a prerelease gets a plain version, which a range like 7.1 matches, and so does one
+// that comes after a copy published with the old -rc suffix.
+assert.equal(after(lib, "7.1.1-rc", "b"), "7.1.3");
+assert.equal(after(lib, "7.1.1-rc", "a"), "7.1.3");
 assert.equal(after(lib, "7.1.1", "b"), "7.1.3");
-assert.equal(after(lib, "7.2.0-beta", "b"), "7.2.0-beta");
-assert.equal(after({ version: "7.2.0-beta", contentHash: "a" }, "7.2.0-rc", "b"), "7.2.1-rc");
-assert.equal(after({ version: "7.2.1-rc", contentHash: "a" }, "7.2.0", "b"), "7.2.2");
+assert.equal(after(lib, "7.2.0-beta", "b"), "7.2.0");
+assert.equal(after({ version: "7.2.0", contentHash: "a" }, "7.2.0-rc", "b"), "7.2.1");
+assert.equal(after({ version: "7.2.1", contentHash: "a" }, "7.2.0", "b"), "7.2.2");
 
 // A branch that regenerates bumps once: a further change, or undoing it, stays one past main.
 const bumped = { version: "26.6.14", contentHash: "b" };
@@ -38,7 +40,7 @@ assert.equal(copyVersion({ upstream: "26.6.12", contentHash: "a", committed: nod
 assert.equal(copyVersion({ upstream: "26.6.12", contentHash: "b", committed: node }), "26.6.14");
 // A copy with no package.json yet, or none with a hash, starts its minor or moves past.
 assert.equal(copyVersion({ upstream: "26.6.12", contentHash: "a" }), "26.6.0");
-assert.equal(after({ version: "7.1.1-rc" }, "7.1.1-rc", "a"), "7.1.2-rc");
+assert.equal(after({ version: "7.1.1-rc" }, "7.1.1-rc", "a"), "7.1.2");
 
 assert.throws(() => copyVersion({ upstream: "latest", contentHash: "a" }), /latest is not a version/);
 console.log("version checks passed");

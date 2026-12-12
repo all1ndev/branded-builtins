@@ -33,27 +33,30 @@ This package holds the brand types. The brands themselves come with copies of th
 - [`@branded-types/lib-*`](../lib-es5/README.md) for JavaScript and the DOM: TypeScript's lib files with the brands written in, one package per lib, at your TypeScript's major and minor.
 - [`@branded-types/node`](../node/README.md) for Node.js: `@types/node` 26 with the brands written in. Override it so that dependencies get the same copy.
 
-For `lib: ["es2024", "dom"]` and Node.js:
+For `lib: ["es2024", "dom"]` and Node.js, at your Node.js major and TypeScript minor:
+
+```sh
+npm i -D @branded-types/builtins \
+  @types/node@npm:@branded-types/node@26 \
+  @typescript/lib-es5@npm:@branded-types/lib-es5@7.1 \
+  @typescript/lib-es2015@npm:@branded-types/lib-es2015@7.1 \
+  @typescript/lib-es2016@npm:@branded-types/lib-es2016@7.1 \
+  @typescript/lib-es2017@npm:@branded-types/lib-es2017@7.1 \
+  @typescript/lib-es2018@npm:@branded-types/lib-es2018@7.1 \
+  @typescript/lib-es2020@npm:@branded-types/lib-es2020@7.1 \
+  @typescript/lib-es2021@npm:@branded-types/lib-es2021@7.1 \
+  @typescript/lib-es2022@npm:@branded-types/lib-es2022@7.1 \
+  @typescript/lib-es2023@npm:@branded-types/lib-es2023@7.1 \
+  @typescript/lib-es2024@npm:@branded-types/lib-es2024@7.1 \
+  @typescript/lib-dom@npm:@branded-types/lib-dom@7.1
+```
+
+Then point `@types/node` in your dependencies at the same copy, in `package.json`:
 
 ```json
 {
-	"devDependencies": {
-		"@branded-types/builtins": "^0.9.0",
-		"@types/node": "npm:@branded-types/node@26.6.14",
-		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.3-rc",
-		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.3-rc",
-		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.3-rc",
-		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.3-rc",
-		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.3-rc",
-		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.3-rc",
-		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.3-rc",
-		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.3-rc",
-		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.3-rc",
-		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.3-rc",
-		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.3-rc"
-	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.14"
+		"@types/node": "$@types/node"
 	}
 }
 ```

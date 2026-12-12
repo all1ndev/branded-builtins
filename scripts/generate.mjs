@@ -797,7 +797,6 @@ const libPackages = (target, edits, edited, pkg) => {
 // README stays out of the hash, since its install snippet names every copy's version. Without main (a
 // shallow CI checkout), the committed package.json is the reference: CI only verifies it, or
 // regenerates on main.
-const versions = new Map();
 const onMain = (file) => {
 	try {
 		const text = execFileSync("git", ["show", `origin/main:${path.relative(root, file)}`], {
@@ -816,7 +815,6 @@ const versioned = (folder, manifest, upstream, published) => {
 	const file = path.join(root, folder, "package.json");
 	const committed = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
 	const version = copyVersion({ upstream, contentHash, committed, main: () => onMain(file) });
-	versions.set(manifest.name, version);
 	const { name, ...rest } = manifest;
 	return `${JSON.stringify({ name, version, ...rest, contentHash }, null, "\t")}\n`;
 };
@@ -828,27 +826,17 @@ const brandsRange = (version) => {
 	return major === 0 ? `>=${version} <1.0.0` : `^${version}`;
 };
 
-// The READMEs whose install snippets name the current versions: the brands package's, the
-// @types/node copy's, and the lib copies' template. Every release changes one of them, so each run
-// rewrites them after generating the copies, and --verify fails on a stale one.
+// The READMEs whose install snippets name the copies by a range: @types/node's major and TypeScript's
+// major and minor. Only a new one of those changes them, which each run rewrites, and --verify fails
+// on a stale one.
 const versionedReadmes = ["packages/builtins/README.md", "packages/node/README.md", "scripts/lib-README.md"];
-// A copy this run didn't generate keeps its committed version.
 const withVersions = (text) => {
-	const version = (folder) => JSON.parse(fs.readFileSync(path.join(root, folder, "package.json"), "utf8")).version;
-	const copy = (name, folder) => versions.get(name) ?? version(folder);
+	const read = (folder) => JSON.parse(fs.readFileSync(path.join(root, folder, "package.json"), "utf8")).version;
+	const [node] = read(targets.find((t) => t.name === "types-node").from).split(".");
+	const [major, minor] = typescriptVersion().split(".");
 	return text
-		.replaceAll(
-			/("@branded-types\/builtins": "\^)[^"]+"/g,
-			(_, before) => `${before}${version("packages/builtins")}"`,
-		)
-		.replaceAll(
-			/("npm:(@branded-types\/node)@)[^"]+"/g,
-			(_, before, name) => `${before}${copy(name, "packages/node")}"`,
-		)
-		.replaceAll(
-			/("npm:(@branded-types\/lib-([a-z0-9]+))@)[^"]+"/g,
-			(_, before, name, lib) => `${before}${copy(name, `packages/lib-${lib}`)}"`,
-		);
+		.replaceAll(/(npm:@branded-types\/node@)[\w.-]+/g, `$1${node}`)
+		.replaceAll(/(npm:@branded-types\/lib-[a-z0-9]+@)[\w.-]+/g, `$1${major}.${minor}`);
 };
 const syncReadmes = () => {
 	let ok = true;
