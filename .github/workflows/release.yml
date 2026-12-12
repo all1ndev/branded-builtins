@@ -1,7 +1,7 @@
 name: release
 
 # Publishes every package whose version isn't on npm yet. A release changes a version in a
-# committed package.json: a bumped @branded-types/builtins, or an update PR's regenerated copies.
+# committed package.json: a bumped @branded-types/builtins, or regenerated copies.
 on:
     push:
         branches: [main]

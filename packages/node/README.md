@@ -14,7 +14,7 @@ import.meta.dirname; // AbsolutePath
 performance.timeOrigin; // EpochMilliseconds
 ```
 
-Each version is the `@types/node` release with the same version number, changed only where a brand lands.
+Versions follow DefinitelyTyped's scheme: the major and minor are `@types/node`'s, and the patch goes up with each release, for a new `@types/node` release or a brand change. The description names the `@types/node` release it copies.
 
 ## Install
 
@@ -24,10 +24,10 @@ Install it in place of `@types/node`, as an npm alias, next to `@branded-types/b
 {
 	"devDependencies": {
 		"@branded-types/builtins": "^0.8.0",
-		"@types/node": "npm:@branded-types/node@26.6.12"
+		"@types/node": "npm:@branded-types/node@26.6.13"
 	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.12"
+		"@types/node": "npm:@branded-types/node@26.6.13"
 	}
 }
 ```
