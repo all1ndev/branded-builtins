@@ -7,7 +7,7 @@
 // Usage: node scripts/generate.mjs [--check] [--verify] [target...]
 //   --check    type-check each copy as an install loads it
 //   --verify   write nothing; fail when a committed file of a copy differs from the output (each
-//              package.json, and the lib packages' READMEs)
+//              package.json, and the lib packages' READMEs), or package-lock.json doesn't match them
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -875,6 +875,42 @@ const syncReadmes = () => {
 	return ok;
 };
 
+// The workspace packages whose package-lock.json entry no longer matches their package.json: a copy
+// or the brands package with a new version or range. `npm ci` doesn't check them.
+const staleLockEntries = () => {
+	const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+	const same = (a, b) =>
+		JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+	return fs.readdirSync(path.join(root, "packages")).filter((dir) => {
+		const file = path.join(root, "packages", dir, "package.json");
+		if (!fs.existsSync(file)) return false;
+		const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+		const entry = lock.packages[`packages/${dir}`];
+		return (
+			!entry ||
+			entry.version !== pkg.version ||
+			!same(entry.dependencies, pkg.dependencies) ||
+			!same(entry.peerDependencies, pkg.peerDependencies)
+		);
+	});
+};
+// Updates the lockfile when a package changed, so a regenerated copy's new version lands in it.
+const syncLockfile = () => {
+	const stale = staleLockEntries();
+	if (!stale.length) return true;
+	if (flag("--verify")) {
+		console.error(`package-lock.json is out of date for ${stale.join(", ")}: run npm run generate`);
+		return false;
+	}
+	execFileSync("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], {
+		cwd: root,
+		stdio: "inherit",
+		shell: process.platform === "win32",
+	});
+	console.log(`updated package-lock.json for ${stale.join(", ")}`);
+	return true;
+};
+
 // The files a copy commits, so the workspace can install it and GitHub shows each lib package's
 // README: every package.json, and the lib packages' READMEs.
 const isCommitted = (target, file) =>
@@ -1010,6 +1046,8 @@ async function main() {
 		console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
 		if (flag("--check") && !checkCopy(target, result)) ok = false;
 	}
+	// After the copies are written, since npm reads their package.json files.
+	if (!syncLockfile()) ok = false;
 	api.close();
 	fs.rmSync(path.dirname(empty), { recursive: true });
 	process.exitCode = ok ? 0 : 1;
