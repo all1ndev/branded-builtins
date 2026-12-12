@@ -14,21 +14,13 @@ Versions follow DefinitelyTyped's scheme: the major and minor are TypeScript's, 
 
 ## Packages
 
-Install the packages for every lib your `lib` setting loads, each in place of the `@typescript/lib-*` package with the same suffix:
+There's a package for each lib with a brand: `@branded-types/lib-es5`, `@branded-types/lib-es2015`, `@branded-types/lib-es2016`, `@branded-types/lib-es2017`, `@branded-types/lib-es2018`, `@branded-types/lib-es2020`, `@branded-types/lib-es2021`, `@branded-types/lib-es2022`, `@branded-types/lib-es2023`, `@branded-types/lib-es2024`, `@branded-types/lib-es2025`, `@branded-types/lib-es2026`, `@branded-types/lib-esnext` and `@branded-types/lib-dom`.
 
-| Your `lib` loads           | Packages                                                                                                                                                                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `es2024` (and every `lib`) | `@branded-types/lib-es5`, `@branded-types/lib-es2015`, `@branded-types/lib-es2016`, `@branded-types/lib-es2017`, `@branded-types/lib-es2018`, `@branded-types/lib-es2020`, `@branded-types/lib-es2021`, `@branded-types/lib-es2022`, `@branded-types/lib-es2023`, `@branded-types/lib-es2024` |
-| `es2025`                   | also `@branded-types/lib-es2025`                                                                                                                                                                                                                                                              |
-| `es2026`                   | also `@branded-types/lib-es2025`, `@branded-types/lib-es2026`                                                                                                                                                                                                                                 |
-| `esnext`                   | also `@branded-types/lib-es2025`, `@branded-types/lib-es2026`, `@branded-types/lib-esnext`                                                                                                                                                                                                    |
-| `dom`                      | also `@branded-types/lib-dom`                                                                                                                                                                                                                                                                 |
-
-A lib whose package you leave out keeps its plain types.
+Install all of them, whatever your `lib` setting. A `lib` loads every earlier one (`es2022` loads `es2021`, …, `es5`), and each brand is in the lib that declares its API: `Date`'s in es5, `Number.isSafeInteger`'s in es2015. TypeScript loads only the packages of the libs it uses, so the others cost nothing, and a lib whose package you leave out silently keeps its plain types.
 
 ## Install
 
-Install each package as an npm alias at your TypeScript's major and minor, next to `@branded-types/builtins`. For `lib: ["es2024", "dom"]`:
+Install each package as an npm alias at your TypeScript's major and minor, next to `@branded-types/builtins`:
 
 ```sh
 npm i -D @branded-types/builtins \
@@ -42,6 +34,9 @@ npm i -D @branded-types/builtins \
   @typescript/lib-es2022@npm:@branded-types/lib-es2022@7.1 \
   @typescript/lib-es2023@npm:@branded-types/lib-es2023@7.1 \
   @typescript/lib-es2024@npm:@branded-types/lib-es2024@7.1 \
+  @typescript/lib-es2025@npm:@branded-types/lib-es2025@7.1 \
+  @typescript/lib-es2026@npm:@branded-types/lib-es2026@7.1 \
+  @typescript/lib-esnext@npm:@branded-types/lib-esnext@7.1 \
   @typescript/lib-dom@npm:@branded-types/lib-dom@7.1
 ```
 

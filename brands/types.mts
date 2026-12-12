@@ -6,6 +6,9 @@ export type Entry = (
 			// Branded overloads, written as they would appear after the API's name. They go before the
 			// first original and replace the originals with the same parameters.
 			signatures: string[];
+			// Each overload that replaces an original in a later lib's file goes there instead, for one
+			// that names a type only that lib declares. A lower lib then doesn't load it.
+			inPlace?: true;
 	  }
 	| {
 			// Copies every original overload whose return type is made of these types (and undefined),

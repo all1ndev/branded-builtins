@@ -6,6 +6,7 @@ test
 test/node-dom
 test/ts-reset
 test/dom
+test/es5
 test/es2024
 test/esnext
 test/root

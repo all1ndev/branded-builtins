@@ -33,7 +33,7 @@ This package holds the brand types. The brands themselves come with copies of th
 - [`@branded-types/lib-*`](../lib-es5/README.md) for JavaScript and the DOM: TypeScript's lib files with the brands written in, one package per lib, at your TypeScript's major and minor.
 - [`@branded-types/node`](../node/README.md) for Node.js: `@types/node` 26 with the brands written in. Override it so that dependencies get the same copy.
 
-For `lib: ["es2024", "dom"]` and Node.js, at your Node.js major and TypeScript minor:
+With Node.js, at your Node.js major and TypeScript minor, and every lib package whatever your `lib`:
 
 ```sh
 npm i -D @branded-types/builtins \
@@ -48,6 +48,9 @@ npm i -D @branded-types/builtins \
   @typescript/lib-es2022@npm:@branded-types/lib-es2022@7.1 \
   @typescript/lib-es2023@npm:@branded-types/lib-es2023@7.1 \
   @typescript/lib-es2024@npm:@branded-types/lib-es2024@7.1 \
+  @typescript/lib-es2025@npm:@branded-types/lib-es2025@7.1 \
+  @typescript/lib-es2026@npm:@branded-types/lib-es2026@7.1 \
+  @typescript/lib-esnext@npm:@branded-types/lib-esnext@7.1 \
   @typescript/lib-dom@npm:@branded-types/lib-dom@7.1
 ```
 
@@ -61,7 +64,7 @@ Then point `@types/node` in your dependencies at the same copy, in `package.json
 }
 ```
 
-The [lib copies' README](../lib-es5/README.md#packages) lists the packages for each `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
+The [lib copies' README](../lib-es5/README.md#packages) explains why every lib package, though TypeScript loads only those for your `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
 
 ## Setup
 
@@ -118,7 +121,7 @@ Brands are erased at compile time.
 
 - TypeScript 7.1 or later (7.1.1-rc and up).
 - Node.js types through `@branded-types/node`, a copy of `@types/node` 26.6.0 or later.
-- ES and DOM types through `@branded-types/lib-*`, copies of the lib files of the TypeScript minor in their version, for a `lib` of `es2024` or later.
+- ES and DOM types through `@branded-types/lib-*`, copies of the lib files of the TypeScript minor in their version, for any `lib` from `es5` up.
 - Both `fs` and `node:fs` style imports, in ES modules and CommonJS.
 
 ## Versioning

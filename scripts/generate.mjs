@@ -597,16 +597,32 @@ const generateCopy = async (target) => {
 		const kept = originals.filter((d) => !dropped.includes(d));
 		const lastKey = parametersKey(signatureText(originals.at(-1)));
 
+		// With `inPlace`, a branded overload that replaces an original in another file, like es2020's
+		// merged into an interface es5 declares, goes there: it can name a type only that lib declares
+		// (LocalesArgument), and a later lib's overloads come first in the merged interface.
+		const declareAt = (node, s) => {
+			const source = node.getSourceFile();
+			const name = site.kind === "call" ? "" : node.name.getText(source);
+			const prefix =
+				site.kind === "call" ? "" : source.text.slice(node.getStart(source), node.name.getStart(source));
+			return `${prefix}${name}${qualify(key, s, { at: node, wrap })};`;
+		};
+		const elsewhere = new Map(
+			dropped
+				.filter((d) => entry.inPlace && d.getSourceFile() !== at.getSourceFile())
+				.map((d) => [parametersKey(signatureText(d)), d]),
+		);
+		const declare = (s) => declareAt(at, s);
 		const source = at.getSourceFile();
-		const name = site.kind === "call" ? "" : at.name.getText(source);
-		const prefix = site.kind === "call" ? "" : source.text.slice(at.getStart(source), at.name.getStart(source));
-		const declare = (s) => `${prefix}${name}${qualify(key, s, { at, wrap })};`;
 		const indent = lineIndent(at);
-		const block = branded.map(declare).join(`\n${indent}`);
+		const block = branded
+			.filter((s) => !elsewhere.has(parametersKey(s)))
+			.map(declare)
+			.join(`\n${indent}`);
 		// The block goes after the first original's comment, which then documents it. A kept original
 		// gets a copy of that comment, so hovering a call that picks it still shows upstream's docs.
 		if (dropped.includes(at)) addEdit(at, { start: at.getStart(source), end: at.end, text: block });
-		else {
+		else if (block) {
 			const doc = source.text
 				.slice(at.pos, at.getStart(source))
 				.match(/\/\*\*[^]*?\*\//g)
@@ -614,9 +630,17 @@ const generateCopy = async (target) => {
 			const text = `${block}\n${indent}${doc ? `${doc}\n${indent}` : ""}`;
 			addEdit(at, { start: at.getStart(source), end: at.getStart(source), text });
 		}
-		for (const d of dropped) if (d !== at) addEdit(d, { start: d.pos, end: d.end, text: "" });
-		// Keep upstream's last signature last, or its branded replacement.
-		if (keyOf.has(lastKey) && (kept.length || parametersKey(branded.at(-1)) !== lastKey)) {
+		for (const [k, d] of elsewhere)
+			addEdit(d, { start: d.getStart(d.getSourceFile()), end: d.end, text: declareAt(d, keyOf.get(k)) });
+		for (const d of dropped)
+			if (d !== at && !elsewhere.has(parametersKey(signatureText(d))))
+				addEdit(d, { start: d.pos, end: d.end, text: "" });
+		// Keep upstream's last signature last, or its branded replacement, unless it was replaced in place.
+		if (
+			keyOf.has(lastKey) &&
+			!elsewhere.has(lastKey) &&
+			(kept.length || parametersKey(branded.at(-1)) !== lastKey)
+		) {
 			const after = kept.at(-1) ?? at;
 			addEdit(after, {
 				start: after.end,

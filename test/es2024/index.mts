@@ -147,6 +147,9 @@ Intl.DateTimeFormat.supportedLocalesOf(raw) satisfies B.LanguageTag[];
 Intl.Collator.supportedLocalesOf([raw]) satisfies B.LanguageTag[];
 Intl.NumberFormat.supportedLocalesOf(raw, { style: "currency" }) satisfies B.LanguageTag[];
 Intl.PluralRules.supportedLocalesOf(raw) satisfies B.LanguageTag[];
+// es2020's overload, which es5's copy can't declare: LocalesArgument is es2020's.
+Intl.Collator.supportedLocalesOf(new Intl.Locale(raw)) satisfies B.LanguageTag[];
+Intl.PluralRules.supportedLocalesOf([new Intl.Locale(raw)]) satisfies B.LanguageTag[];
 Intl.supportedValuesOf("currency") satisfies B.CurrencyCode[];
 // @ts-expect-error
 Intl.supportedValuesOf("unit") satisfies B.CurrencyCode[];

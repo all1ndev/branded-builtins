@@ -166,17 +166,37 @@ export default {
 	"Intl.ListFormat#resolvedOptions": { signatures: ["(): ResolvedListFormatOptions & { locale: LanguageTag }"] },
 	"Intl.Segmenter#resolvedOptions": { signatures: ["(): ResolvedSegmenterOptions & { locale: LanguageTag }"] },
 	"Intl.DateTimeFormat.supportedLocalesOf": {
-		comment: "The other formatters' constructors are anonymous types, which a key can't name.",
-		signatures: ["(locales: LocalesArgument, options?: DateTimeFormatOptions): LanguageTag[]"],
+		comment: [
+			"The other formatters' constructors are anonymous types, which a key can't name. es5 (es2018 for",
+			"PluralRules) declares the string overload and es2020 the LocalesArgument one, which a lower lib",
+			"doesn't declare: inPlace keeps each in its lib.",
+		].join("\n"),
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: DateTimeFormatOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: DateTimeFormatOptions): LanguageTag[]",
+		],
 	},
 	"Intl.Collator.supportedLocalesOf": {
-		signatures: ["(locales: LocalesArgument, options?: CollatorOptions): LanguageTag[]"],
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: CollatorOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: CollatorOptions): LanguageTag[]",
+		],
 	},
 	"Intl.NumberFormat.supportedLocalesOf": {
-		signatures: ["(locales: LocalesArgument, options?: NumberFormatOptions): LanguageTag[]"],
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: NumberFormatOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: NumberFormatOptions): LanguageTag[]",
+		],
 	},
 	"Intl.PluralRules.supportedLocalesOf": {
-		signatures: ['(locales: LocalesArgument, options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]'],
+		inPlace: true,
+		signatures: [
+			'(locales: string | readonly string[], options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]',
+			'(locales: LocalesArgument, options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]',
+		],
 	},
 
 	"JSON.stringify": {
