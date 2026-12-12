@@ -1,0 +1,31 @@
+packages:
+    - packages/*
+
+# Strict on purpose: the copies are installed under other packages' names, so any dependency the
+# repo gets only by accident (hoisting, an auto-installed peer) has to fail here, not for users.
+
+# Each package sees only what it declares: nothing is hoisted, neither into node_modules/.pnpm
+# nor into the root node_modules.
+hoist: false
+publicHoistPattern: []
+
+# Peers must be declared and satisfied by the project that installs the package.
+autoInstallPeers: false
+strictPeerDependencies: true
+
+# Workspace packages link only through `workspace:` specifiers.
+linkWorkspacePackages: false
+disallowWorkspaceCycles: true
+
+engineStrict: true
+verifyDepsBeforeRun: error
+
+# Supply chain: no git or tarball dependencies deep in the tree, no version that dropped its
+# provenance, and no version younger than a day.
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
+# No dependency runs install scripts.
+allowBuilds: {}

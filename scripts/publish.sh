@@ -1,6 +1,6 @@
 #!/bin/sh
 # Publishes each package whose version isn't on npm yet, and skips the rest, so a rerun is safe.
-# Runs in .github/workflows/release.yml after `npm test`, which builds the copies. Arguments go to
+# Runs in .github/workflows/release.yml after `pnpm test`, which builds the copies. Arguments go to
 # `npm publish` (`sh scripts/publish.sh --dry-run` shows what a run would publish).
 set -e
 err=$(mktemp)
