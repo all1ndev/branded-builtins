@@ -2,12 +2,26 @@
 import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
+// NaN for an invalid date.
+type TimeValue = (B.EpochMilliseconds & B.SafeInteger) | B.NaN;
 
-Date.now() satisfies B.EpochMilliseconds;
+Date.now() satisfies B.EpochMilliseconds & B.SafeInteger;
+Date.parse(raw) satisfies TimeValue;
+// @ts-expect-error NaN for an unparsable string
 Date.parse(raw) satisfies B.EpochMilliseconds;
-Date.UTC(2026, 0) satisfies B.EpochMilliseconds;
-new Date().getTime() satisfies B.EpochMilliseconds;
-new Date().valueOf() satisfies B.EpochMilliseconds;
+Date.UTC(2026, 0) satisfies TimeValue;
+new Date().getTime() satisfies TimeValue;
+new Date().valueOf() satisfies TimeValue;
+const parsed = Date.parse(raw);
+if (!Number.isNaN(parsed)) parsed satisfies B.EpochMilliseconds & B.SafeInteger;
+else parsed satisfies B.NaN;
+if (!isNaN(parsed)) parsed satisfies B.EpochMilliseconds & B.SafeInteger;
+if (Number.isFinite(parsed)) parsed satisfies B.EpochMilliseconds & B.SafeInteger;
+Number.NaN satisfies B.NaN;
+declare const plain: number;
+// @ts-expect-error a plain number may or may not be NaN
+plain satisfies B.NaN;
+if (Number.isNaN(plain)) plain satisfies B.NaN;
 JSON.stringify({ a: 1 }) satisfies B.Json;
 JSON.stringify({ a: 1 }, null, 2) satisfies B.Json;
 JSON.stringify({ a: 1 }, ["a"]) satisfies B.Json;
@@ -22,6 +36,8 @@ raw satisfies B.Json;
 btoa(raw);
 
 new Date().toISOString() satisfies B.IsoUtcString;
+new Date().toJSON() satisfies B.IsoUtcString | null;
+// @ts-expect-error null for an invalid date
 new Date().toJSON() satisfies B.IsoUtcString;
 raw.normalize() satisfies B.NfcString;
 raw.normalize("NFC") satisfies B.NfcString;
@@ -69,22 +85,29 @@ Math.floor(num) satisfies B.Integer;
 Array.from([num], Math.trunc) satisfies number[];
 
 declare const date: Date;
+// @ts-expect-error "Invalid Date" for an invalid date
 date.toUTCString() satisfies B.HttpDate;
-date.setTime(0) satisfies B.EpochMilliseconds;
-date.setMilliseconds(0) satisfies B.EpochMilliseconds;
-date.setUTCMilliseconds(0) satisfies B.EpochMilliseconds;
-date.setSeconds(0, 0) satisfies B.EpochMilliseconds;
-date.setUTCSeconds(0) satisfies B.EpochMilliseconds;
-date.setMinutes(0) satisfies B.EpochMilliseconds;
-date.setUTCMinutes(0, 0, 0) satisfies B.EpochMilliseconds;
-date.setHours(0) satisfies B.EpochMilliseconds;
-date.setUTCHours(0, 0, 0, 0) satisfies B.EpochMilliseconds;
-date.setDate(1) satisfies B.EpochMilliseconds;
-date.setUTCDate(1) satisfies B.EpochMilliseconds;
-date.setMonth(0) satisfies B.EpochMilliseconds;
-date.setUTCMonth(0, 1) satisfies B.EpochMilliseconds;
-date.setFullYear(2026) satisfies B.EpochMilliseconds;
-date.setUTCFullYear(2026, 0, 1) satisfies B.EpochMilliseconds;
+const utc = date.toUTCString();
+if (utc !== "Invalid Date") utc satisfies B.HttpDate;
+const time = date.getTime();
+if (Number.isSafeInteger(time)) time satisfies ReturnType<typeof Date.now>;
+// @ts-expect-error NaN for an invalid date
+time satisfies B.EpochMilliseconds;
+date.setTime(0) satisfies TimeValue;
+date.setMilliseconds(0) satisfies TimeValue;
+date.setUTCMilliseconds(0) satisfies TimeValue;
+date.setSeconds(0, 0) satisfies TimeValue;
+date.setUTCSeconds(0) satisfies TimeValue;
+date.setMinutes(0) satisfies TimeValue;
+date.setUTCMinutes(0, 0, 0) satisfies TimeValue;
+date.setHours(0) satisfies TimeValue;
+date.setUTCHours(0, 0, 0, 0) satisfies TimeValue;
+date.setDate(1) satisfies TimeValue;
+date.setUTCDate(1) satisfies TimeValue;
+date.setMonth(0) satisfies TimeValue;
+date.setUTCMonth(0, 1) satisfies TimeValue;
+date.setFullYear(2026) satisfies TimeValue;
+date.setUTCFullYear(2026, 0, 1) satisfies TimeValue;
 // @ts-expect-error
 date.toString() satisfies B.HttpDate;
 

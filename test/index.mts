@@ -285,7 +285,7 @@ new URL(raw).pathname satisfies B.AbsoluteUrl;
 
 // es2024 (the lib copies each run loads next to the @types/node copy)
 Date.now() satisfies B.EpochMilliseconds;
-new Date().getTime() satisfies B.EpochMilliseconds;
+new Date().getTime() satisfies (B.EpochMilliseconds & B.SafeInteger) | B.NaN;
 // @ts-expect-error
 Date.now() satisfies B.PerformanceTimestamp;
 JSON.stringify({}) satisfies B.Json;

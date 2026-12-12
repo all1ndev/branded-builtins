@@ -21,47 +21,50 @@ const arraySearch = (returns: string) => ({
 	],
 });
 const safeInteger = (parameters: string) => ({ signatures: [`(${parameters}): SafeInteger`] });
-const epochMilliseconds = (parameters: string) => ({ signatures: [`(${parameters}): EpochMilliseconds`] });
+// A time value: NaN for an invalid date, else an integer within ±8.64e15, so a safe one.
+const timeValue = (parameters: string) => ({
+	signatures: [`(${parameters}): (EpochMilliseconds & SafeInteger) | NaN`],
+});
 
 export default {
-	"Date.now": { signatures: ["(): EpochMilliseconds"] },
-	"Date.parse": {
-		comment: "NaN for an unparsable string: the brand marks the unit, not validity.",
-		signatures: ["(s: string): EpochMilliseconds"],
+	"Date.now": {
+		comment: "Always a valid time value: an integer within ±8.64e15, so a safe one.",
+		signatures: ["(): EpochMilliseconds & SafeInteger"],
 	},
-	"Date.UTC": epochMilliseconds(
+	"Date.parse": {
+		comment: "NaN carries no unit, so a time value can't be used as one until a check drops NaN.",
+		...timeValue("s: string"),
+	},
+	"Date.UTC": timeValue(
 		"year: number, monthIndex?: number, date?: number, hours?: number, minutes?: number, seconds?: number, ms?: number",
 	),
-	"Date#getTime": epochMilliseconds(""),
-	"Date#valueOf": epochMilliseconds(""),
+	"Date#getTime": timeValue(""),
+	"Date#valueOf": timeValue(""),
 	"Date#toISOString": {
 		comment: "Throws a RangeError for an invalid date, so the brand always holds.",
 		signatures: ["(): IsoUtcString"],
 	},
-	"Date#toJSON": {
-		comment: "null at runtime for an invalid date, which the lib's `string` already ignores.",
-		signatures: ["(key?: any): IsoUtcString"],
-	},
+	"Date#toJSON": { comment: "null for an invalid date.", signatures: ["(key?: any): IsoUtcString | null"] },
 	"Date#toUTCString": {
-		comment: '"Invalid Date" for an invalid date, like getTime\'s NaN.',
-		signatures: ["(): HttpDate"],
+		comment: 'A literal "Invalid Date" for an invalid date, so comparing with it narrows to HttpDate.',
+		signatures: ['(): HttpDate | "Invalid Date"'],
 	},
 	"Date#getTimezoneOffset": { signatures: ["(): Minutes"] },
-	"Date#setTime": { comment: "The setters return the new time value.", ...epochMilliseconds("time: number") },
-	"Date#setMilliseconds": epochMilliseconds("ms: number"),
-	"Date#setUTCMilliseconds": epochMilliseconds("ms: number"),
-	"Date#setSeconds": epochMilliseconds("sec: number, ms?: number"),
-	"Date#setUTCSeconds": epochMilliseconds("sec: number, ms?: number"),
-	"Date#setMinutes": epochMilliseconds("min: number, sec?: number, ms?: number"),
-	"Date#setUTCMinutes": epochMilliseconds("min: number, sec?: number, ms?: number"),
-	"Date#setHours": epochMilliseconds("hours: number, min?: number, sec?: number, ms?: number"),
-	"Date#setUTCHours": epochMilliseconds("hours: number, min?: number, sec?: number, ms?: number"),
-	"Date#setDate": epochMilliseconds("date: number"),
-	"Date#setUTCDate": epochMilliseconds("date: number"),
-	"Date#setMonth": epochMilliseconds("month: number, date?: number"),
-	"Date#setUTCMonth": epochMilliseconds("month: number, date?: number"),
-	"Date#setFullYear": epochMilliseconds("year: number, month?: number, date?: number"),
-	"Date#setUTCFullYear": epochMilliseconds("year: number, month?: number, date?: number"),
+	"Date#setTime": { comment: "The setters return the new time value.", ...timeValue("time: number") },
+	"Date#setMilliseconds": timeValue("ms: number"),
+	"Date#setUTCMilliseconds": timeValue("ms: number"),
+	"Date#setSeconds": timeValue("sec: number, ms?: number"),
+	"Date#setUTCSeconds": timeValue("sec: number, ms?: number"),
+	"Date#setMinutes": timeValue("min: number, sec?: number, ms?: number"),
+	"Date#setUTCMinutes": timeValue("min: number, sec?: number, ms?: number"),
+	"Date#setHours": timeValue("hours: number, min?: number, sec?: number, ms?: number"),
+	"Date#setUTCHours": timeValue("hours: number, min?: number, sec?: number, ms?: number"),
+	"Date#setDate": timeValue("date: number"),
+	"Date#setUTCDate": timeValue("date: number"),
+	"Date#setMonth": timeValue("month: number, date?: number"),
+	"Date#setUTCMonth": timeValue("month: number, date?: number"),
+	"Date#setFullYear": timeValue("year: number, month?: number, date?: number"),
+	"Date#setUTCFullYear": timeValue("year: number, month?: number, date?: number"),
 
 	"String#normalize": {
 		signatures: [
@@ -107,6 +110,12 @@ export default {
 		"predicate: (value: T, index: number, array: readonly T[]) => unknown, thisArg?: any",
 	),
 
+	"Number.isNaN": { signatures: ["(number: unknown): number is NaN"] },
+	"isNaN": {
+		comment: "Coerces its argument, but a number is NaN only if it is one.",
+		signatures: ["(number: number): number is NaN"],
+	},
+	"NumberConstructor": { properties: { NaN: "NaN" } },
 	"Number.isFinite": { signatures: ["(number: unknown): number is Finite"] },
 	"Number.isInteger": { signatures: ["(number: unknown): number is Integer"] },
 	"Number.isSafeInteger": { signatures: ["(number: unknown): number is SafeInteger"] },

@@ -25,6 +25,7 @@ All brands are exported from the package root: `import type { AbsolutePath } fro
 |           | `EpochNanoseconds`                                                                   | Nanoseconds since the Unix epoch, as a `bigint`                           |
 | Size      | `Bytes`, `Kilobytes`                                                                 | Amounts of memory or data                                                 |
 | Numbers   | `Finite`, `Integer`, `SafeInteger`                                                   | Stacked: a `SafeInteger` is also an `Integer`, which is also `Finite`     |
+|           | `NaN`                                                                                | `NaN`, as an invalid date's time value is                                 |
 |           | `Uint32`                                                                             | An integer from 0 to 2³² − 1, also a `SafeInteger`                        |
 |           | `ZeroBased`, `OneBased`                                                              | A line or column number counted from 0 or from 1, also a `SafeInteger`    |
 | Encodings | `Hex`, `Base64`, `Base64Url`                                                         | Binary data as text                                                       |
@@ -65,17 +66,21 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 | API                                                                                                                                                             | Returns                                              |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Date.now()`, `Date.parse()`, `Date.UTC()`                                                                                                                      | `EpochMilliseconds`                                  |
-| `Date#getTime()`, `Date#valueOf()`                                                                                                                              | `EpochMilliseconds`                                  |
-| `Date#toISOString()`, `Date#toJSON()`                                                                                                                           | `IsoUtcString`                                       |
+| `Date.now()`                                                                                                                                                    | `EpochMilliseconds & SafeInteger`                    |
+| `Date.parse()`, `Date.UTC()`                                                                                                                                    | `(EpochMilliseconds & SafeInteger) \| NaN`           |
+| `Date#getTime()`, `Date#valueOf()`                                                                                                                              | `(EpochMilliseconds & SafeInteger) \| NaN`           |
+| `Date#toISOString()`                                                                                                                                            | `IsoUtcString`                                       |
+| `Date#toJSON()`                                                                                                                                                 | `IsoUtcString \| null`                               |
 | `Date#getTimezoneOffset()`                                                                                                                                      | `Minutes`                                            |
-| `Date#setTime()` and every other `Date#set…()` method                                                                                                           | `EpochMilliseconds`                                  |
-| `Date#toUTCString()`                                                                                                                                            | `HttpDate`                                           |
+| `Date#setTime()` and every other `Date#set…()` method                                                                                                           | `(EpochMilliseconds & SafeInteger) \| NaN`           |
+| `Date#toUTCString()`                                                                                                                                            | `HttpDate \| "Invalid Date"`                         |
 | `String#normalize()`, `normalize("NFC")`                                                                                                                        | `NfcString`                                          |
 | `String#normalize("NFD" \| "NFKC" \| "NFKD")`                                                                                                                   | `NfdString`, `NfkcString`, `NfkdString`              |
 | `String#toWellFormed()`                                                                                                                                         | `WellFormedString`                                   |
 | `String#isWellFormed()`                                                                                                                                         | Type guard: `this is WellFormedString`               |
 | `Number.isFinite(x)`, `Number.isInteger(x)`, `Number.isSafeInteger(x)`                                                                                          | Type guards: `x is Finite`, `Integer`, `SafeInteger` |
+| `Number.isNaN(x)`, `isNaN(x)`                                                                                                                                   | Type guards: `x is NaN`                              |
+| `Number.NaN`                                                                                                                                                    | `NaN`                                                |
 | `Math.floor()`, `Math.ceil()`, `Math.round()`, `Math.trunc()` given a `Finite`                                                                                  | `Integer`                                            |
 | `Math.clz32()`, `Math.imul()`, `DataView#getInt8/16/32()`, `getUint8/16/32()`                                                                                   | `SafeInteger`                                        |
 | `Intl.getCanonicalLocales()`, `Intl.Locale#toString()`                                                                                                          | `LanguageTag`                                        |
@@ -94,7 +99,7 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which a brand table can't name. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
 
-`Date.parse()`, `Date#getTime()` and the setters return `NaN` for an invalid date, `Date#toUTCString()` returns `"Invalid Date"`, and `Date#toJSON()` returns `null`: the brand marks the unit or format, not validity. `Date#toISOString()` throws instead, so its brand always holds.
+An invalid date's time value is `NaN`, so `Date.parse()`, `Date.UTC()`, `Date#getTime()`, `valueOf()` and the setters return `(EpochMilliseconds & SafeInteger) | NaN`: every valid time value is an integer within ±8.64 × 10¹⁵. The `NaN` side carries no unit, so the value is only an `EpochMilliseconds` after a check rules `NaN` out: `if (!Number.isNaN(time))`, `Number.isFinite()` or `Number.isSafeInteger()`. That gives `EpochMilliseconds & SafeInteger`, what `Date.now()` always returns. `Date#toUTCString()` returns `"Invalid Date"` and `Date#toJSON()` returns `null` for an invalid date, and their types say so too, so `utc !== "Invalid Date"` narrows to `HttpDate`. `Date#toISOString()` throws instead, so its brand always holds. The global `NaN` constant stays a plain `number`: the copies can only brand functions and interface properties.
 
 ## `es2025`
 
@@ -119,7 +124,7 @@ With `lib: ["esnext"]`. The `Uint8Array` methods come with `es2026` too.
 | `Temporal.Duration#total("hours")`, singular or as `{ unit }`                                                                         | `Hours`                                                                              |
 | `toString()` and `toJSON()` of `Temporal.Instant`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Duration`             | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` |
 | `toString()` and `toJSON()` of `Temporal.PlainYearMonth`, `PlainMonthDay`                                                             | `IsoYearMonth`, `IsoMonthDay`                                                        |
-| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds`                                                                  |
+| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds & SafeInteger`                                                    |
 | `Temporal.Instant#epochNanoseconds`, `ZonedDateTime#epochNanoseconds`                                                                 | `EpochNanoseconds`                                                                   |
 | `Temporal.ZonedDateTime#timeZoneId`, `#hoursInDay`                                                                                    | `TimeZoneId`, `Hours`                                                                |
 
