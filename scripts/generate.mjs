@@ -768,6 +768,34 @@ const brandsRange = (version) => {
 	return major === 0 ? `>=${version} <1.0.0` : `^${version}`;
 };
 
+// The READMEs whose install snippets name the current versions: the brands package's, the
+// @types/node copy's, and the lib copies' template. Every release changes one of them, so each run
+// rewrites them, and --verify fails on a stale one.
+const versionedReadmes = ["packages/builtins/README.md", "packages/node/README.md", "scripts/lib-README.md"];
+const withVersions = (text) => {
+	const version = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8")).version;
+	const builtins = version("packages/builtins/package.json");
+	const node = version(`${targets.find((t) => t.name === "types-node").from}/package.json`);
+	const typescript = typescriptVersion();
+	return text
+		.replaceAll(/("@branded-types\/builtins": "\^)[^"]+"/g, (_, before) => `${before}${builtins}"`)
+		.replaceAll(/("npm:@branded-types\/node@)[^"]+"/g, (_, before) => `${before}${node}"`)
+		.replaceAll(/("npm:@branded-types\/lib-[a-z0-9]+@)[^"]+"/g, (_, before) => `${before}${typescript}"`);
+};
+const syncReadmes = () => {
+	let ok = true;
+	for (const file of versionedReadmes) {
+		const current = fs.readFileSync(path.join(root, file), "utf8");
+		const updated = withVersions(current);
+		if (current === updated) continue;
+		if (flag("--verify")) {
+			console.error(`${file} names old versions: run npm run generate`);
+			ok = false;
+		} else fs.writeFileSync(path.join(root, file), updated);
+	}
+	return ok;
+};
+
 // The files a copy commits, so the workspace can install it and GitHub shows each lib package's
 // README: every package.json, and the lib packages' READMEs.
 const isCommitted = (target, file) =>
@@ -880,7 +908,8 @@ const checkCopy = (target, { outFile: out, files, checks, config }) => {
 await main();
 
 async function main() {
-	let ok = true;
+	// Before the targets, since the lib copies' READMEs come from scripts/lib-README.md.
+	let ok = syncReadmes();
 	for (const target of targets.filter((t) => !selected.length || selected.includes(t.name))) {
 		try {
 			const result = await generateCopy(target);
