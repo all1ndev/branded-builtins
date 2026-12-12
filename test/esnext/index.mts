@@ -62,10 +62,10 @@ monthDay.toJSON() satisfies B.IsoMonthDay;
 // @ts-expect-error options can add a calendar annotation
 yearMonth.toString({ calendarName: "always" }) satisfies B.IsoYearMonth;
 const instant = Temporal.Now.instant();
-instant.epochMilliseconds satisfies B.EpochMilliseconds;
+instant.epochMilliseconds satisfies B.EpochMilliseconds & B.SafeInteger;
 instant.epochNanoseconds satisfies B.EpochNanoseconds;
 const zoned = Temporal.Now.zonedDateTimeISO();
-zoned.epochMilliseconds satisfies B.EpochMilliseconds;
+zoned.epochMilliseconds satisfies B.EpochMilliseconds & B.SafeInteger;
 zoned.epochNanoseconds satisfies B.EpochNanoseconds;
 zoned.timeZoneId satisfies B.TimeZoneId;
 zoned.hoursInDay satisfies B.Hours;

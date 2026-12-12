@@ -57,12 +57,13 @@ export default {
 	"Temporal.PlainMonthDay#toJSON": iso("IsoMonthDay"),
 
 	"Temporal.Instant": {
-		properties: { epochMilliseconds: "EpochMilliseconds", epochNanoseconds: "EpochNanoseconds" },
+		comment: "An Instant is always within Date's range, so its milliseconds are a safe integer.",
+		properties: { epochMilliseconds: "EpochMilliseconds & SafeInteger", epochNanoseconds: "EpochNanoseconds" },
 	},
 	"Temporal.ZonedDateTime": {
 		comment: "A day's length in hours varies around offset changes: 23, 24, 25 or 23.5.",
 		properties: {
-			epochMilliseconds: "EpochMilliseconds",
+			epochMilliseconds: "EpochMilliseconds & SafeInteger",
 			epochNanoseconds: "EpochNanoseconds",
 			timeZoneId: "TimeZoneId",
 			hoursInDay: "Hours",

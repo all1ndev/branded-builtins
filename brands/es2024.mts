@@ -24,9 +24,15 @@ const safeInteger = (parameters: string) => ({ signatures: [`(${parameters}): Sa
 const epochMilliseconds = (parameters: string) => ({ signatures: [`(${parameters}): EpochMilliseconds`] });
 
 export default {
-	"Date.now": { signatures: ["(): EpochMilliseconds"] },
+	"Date.now": {
+		comment: "Always a valid time value: an integer within ±8.64e15, so a safe one.",
+		signatures: ["(): EpochMilliseconds & SafeInteger"],
+	},
 	"Date.parse": {
-		comment: "NaN for an unparsable string: the brand marks the unit, not validity.",
+		comment: [
+			"NaN for an unparsable string: the brand marks the unit, not validity. Number.isSafeInteger narrows",
+			"a valid one to EpochMilliseconds & SafeInteger, as Date.now returns.",
+		].join("\n"),
 		signatures: ["(s: string): EpochMilliseconds"],
 	},
 	"Date.UTC": epochMilliseconds(
@@ -38,13 +44,10 @@ export default {
 		comment: "Throws a RangeError for an invalid date, so the brand always holds.",
 		signatures: ["(): IsoUtcString"],
 	},
-	"Date#toJSON": {
-		comment: "null at runtime for an invalid date, which the lib's `string` already ignores.",
-		signatures: ["(key?: any): IsoUtcString"],
-	},
+	"Date#toJSON": { comment: "null for an invalid date.", signatures: ["(key?: any): IsoUtcString | null"] },
 	"Date#toUTCString": {
-		comment: '"Invalid Date" for an invalid date, like getTime\'s NaN.',
-		signatures: ["(): HttpDate"],
+		comment: 'A literal "Invalid Date" for an invalid date, so comparing with it narrows to HttpDate.',
+		signatures: ['(): HttpDate | "Invalid Date"'],
 	},
 	"Date#getTimezoneOffset": { signatures: ["(): Minutes"] },
 	"Date#setTime": { comment: "The setters return the new time value.", ...epochMilliseconds("time: number") },

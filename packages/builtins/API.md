@@ -65,12 +65,14 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 | API                                                                                                                                                             | Returns                                              |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Date.now()`, `Date.parse()`, `Date.UTC()`                                                                                                                      | `EpochMilliseconds`                                  |
+| `Date.now()`                                                                                                                                                    | `EpochMilliseconds & SafeInteger`                    |
+| `Date.parse()`, `Date.UTC()`                                                                                                                                    | `EpochMilliseconds`                                  |
 | `Date#getTime()`, `Date#valueOf()`                                                                                                                              | `EpochMilliseconds`                                  |
-| `Date#toISOString()`, `Date#toJSON()`                                                                                                                           | `IsoUtcString`                                       |
+| `Date#toISOString()`                                                                                                                                            | `IsoUtcString`                                       |
+| `Date#toJSON()`                                                                                                                                                 | `IsoUtcString \| null`                               |
 | `Date#getTimezoneOffset()`                                                                                                                                      | `Minutes`                                            |
 | `Date#setTime()` and every other `Date#set…()` method                                                                                                           | `EpochMilliseconds`                                  |
-| `Date#toUTCString()`                                                                                                                                            | `HttpDate`                                           |
+| `Date#toUTCString()`                                                                                                                                            | `HttpDate \| "Invalid Date"`                         |
 | `String#normalize()`, `normalize("NFC")`                                                                                                                        | `NfcString`                                          |
 | `String#normalize("NFD" \| "NFKC" \| "NFKD")`                                                                                                                   | `NfdString`, `NfkcString`, `NfkdString`              |
 | `String#toWellFormed()`                                                                                                                                         | `WellFormedString`                                   |
@@ -94,7 +96,7 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which a brand table can't name. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
 
-`Date.parse()`, `Date#getTime()` and the setters return `NaN` for an invalid date, `Date#toUTCString()` returns `"Invalid Date"`, and `Date#toJSON()` returns `null`: the brand marks the unit or format, not validity. `Date#toISOString()` throws instead, so its brand always holds.
+`Date.parse()`, `Date.UTC()`, `Date#getTime()` and the setters return `NaN` for an invalid date: the brand marks the unit, not validity, since TypeScript has no type for `NaN`. `Number.isSafeInteger(date.getTime())` narrows a valid one to `EpochMilliseconds & SafeInteger`, what `Date.now()` always returns: every valid time value is an integer within ±8.64 × 10¹⁵. `Date#toUTCString()` returns `"Invalid Date"` and `Date#toJSON()` returns `null` for an invalid date, and their types say so, so `utc !== "Invalid Date"` narrows to `HttpDate`. `Date#toISOString()` throws instead, so its brand always holds.
 
 ## `es2025`
 
@@ -119,7 +121,7 @@ With `lib: ["esnext"]`. The `Uint8Array` methods come with `es2026` too.
 | `Temporal.Duration#total("hours")`, singular or as `{ unit }`                                                                         | `Hours`                                                                              |
 | `toString()` and `toJSON()` of `Temporal.Instant`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Duration`             | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` |
 | `toString()` and `toJSON()` of `Temporal.PlainYearMonth`, `PlainMonthDay`                                                             | `IsoYearMonth`, `IsoMonthDay`                                                        |
-| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds`                                                                  |
+| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds & SafeInteger`                                                    |
 | `Temporal.Instant#epochNanoseconds`, `ZonedDateTime#epochNanoseconds`                                                                 | `EpochNanoseconds`                                                                   |
 | `Temporal.ZonedDateTime#timeZoneId`, `#hoursInDay`                                                                                    | `TimeZoneId`, `Hours`                                                                |
 

@@ -3,7 +3,9 @@ import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 
-Date.now() satisfies B.EpochMilliseconds;
+Date.now() satisfies B.EpochMilliseconds & B.SafeInteger;
+// @ts-expect-error NaN for an unparsable string
+Date.parse(raw) satisfies B.Finite;
 Date.parse(raw) satisfies B.EpochMilliseconds;
 Date.UTC(2026, 0) satisfies B.EpochMilliseconds;
 new Date().getTime() satisfies B.EpochMilliseconds;
@@ -22,6 +24,8 @@ raw satisfies B.Json;
 btoa(raw);
 
 new Date().toISOString() satisfies B.IsoUtcString;
+new Date().toJSON() satisfies B.IsoUtcString | null;
+// @ts-expect-error null for an invalid date
 new Date().toJSON() satisfies B.IsoUtcString;
 raw.normalize() satisfies B.NfcString;
 raw.normalize("NFC") satisfies B.NfcString;
@@ -69,7 +73,12 @@ Math.floor(num) satisfies B.Integer;
 Array.from([num], Math.trunc) satisfies number[];
 
 declare const date: Date;
+// @ts-expect-error "Invalid Date" for an invalid date
 date.toUTCString() satisfies B.HttpDate;
+const utc = date.toUTCString();
+if (utc !== "Invalid Date") utc satisfies B.HttpDate;
+const time = date.getTime();
+if (Number.isSafeInteger(time)) time satisfies ReturnType<typeof Date.now>;
 date.setTime(0) satisfies B.EpochMilliseconds;
 date.setMilliseconds(0) satisfies B.EpochMilliseconds;
 date.setUTCMilliseconds(0) satisfies B.EpochMilliseconds;
