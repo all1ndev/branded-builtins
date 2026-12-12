@@ -3,8 +3,9 @@ import type * as B from "@branded-types/builtins";
 
 declare const raw: string;
 // NaN for an invalid date.
-type TimeValue = (B.EpochMilliseconds & B.SafeInteger) | B.NaN;
+type TimeValue = B.ValidEpochMilliseconds | B.NaN;
 
+Date.now() satisfies B.ValidEpochMilliseconds;
 Date.now() satisfies B.EpochMilliseconds & B.SafeInteger;
 Date.parse(raw) satisfies TimeValue;
 // @ts-expect-error NaN for an unparsable string
@@ -18,6 +19,7 @@ else parsed satisfies B.NaN;
 if (!isNaN(parsed)) parsed satisfies B.EpochMilliseconds & B.SafeInteger;
 if (Number.isFinite(parsed)) parsed satisfies B.EpochMilliseconds & B.SafeInteger;
 Number.NaN satisfies B.NaN;
+NaN satisfies B.NaN;
 declare const plain: number;
 // @ts-expect-error a plain number may or may not be NaN
 plain satisfies B.NaN;

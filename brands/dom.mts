@@ -173,7 +173,7 @@ export default {
 	"AudioBuffer": { properties: { duration: "Seconds" } },
 	"AudioData": { comment: "WebCodecs counts time in microseconds.", properties: { duration: "Microseconds" } },
 	"HTMLMediaElement": {
-		comment: "NaN before the metadata loads and Infinity for a live stream: the brand marks the unit.",
-		properties: { duration: "Seconds" },
+		comment: "NaN before the metadata loads, and Infinity for a live stream, which no type can rule out.",
+		properties: { duration: "Seconds | NaN" },
 	},
 } satisfies Table;

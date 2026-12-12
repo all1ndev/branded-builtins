@@ -17,6 +17,11 @@ export type Entry = (
 			// declared one.
 			properties: Record<string, string>;
 	  }
+	| {
+			// For a key naming a global constant (`NaN`): its branded type, which replaces the declared one.
+			// Only for a constant the runtime makes read-only, whatever the declaration says.
+			constant: string;
+	  }
 ) & {
 	// Why the entry brands what it does, for whoever edits the table. The copies leave it out, as
 	// they do "// text" lines among the signatures.

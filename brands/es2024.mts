@@ -23,13 +23,13 @@ const arraySearch = (returns: string) => ({
 const safeInteger = (parameters: string) => ({ signatures: [`(${parameters}): SafeInteger`] });
 // A time value: NaN for an invalid date, else an integer within ±8.64e15, so a safe one.
 const timeValue = (parameters: string) => ({
-	signatures: [`(${parameters}): (EpochMilliseconds & SafeInteger) | NaN`],
+	signatures: [`(${parameters}): ValidEpochMilliseconds | NaN`],
 });
 
 export default {
 	"Date.now": {
 		comment: "Always a valid time value: an integer within ±8.64e15, so a safe one.",
-		signatures: ["(): EpochMilliseconds & SafeInteger"],
+		signatures: ["(): ValidEpochMilliseconds"],
 	},
 	"Date.parse": {
 		comment: "NaN carries no unit, so a time value can't be used as one until a check drops NaN.",
@@ -116,6 +116,7 @@ export default {
 		signatures: ["(number: number): number is NaN"],
 	},
 	"NumberConstructor": { properties: { NaN: "NaN" } },
+	"NaN": { comment: "Non-writable on the global object, so the brand holds.", constant: "NaN" },
 	"Number.isFinite": { signatures: ["(number: unknown): number is Finite"] },
 	"Number.isInteger": { signatures: ["(number: unknown): number is Integer"] },
 	"Number.isSafeInteger": { signatures: ["(number: unknown): number is SafeInteger"] },

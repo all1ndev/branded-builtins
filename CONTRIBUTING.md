@@ -37,11 +37,12 @@ Each key names an API as code reaches it:
 
 A key starts at the module with that name (`fs` finds `"fs"` or `"node:fs"`), else at the global; `globalThis.` skips modules, for a global like `process` that is also a module.
 
-An entry lists its branded `signatures` as they'd follow the API's name, or `returns` to copy every original overload with a returned type swapped for its branded alias. A key naming an interface or class (`fs.Stats`, `ImportMeta`) can instead list `properties`, each with its branded type; only the copies can use them. A `"// text"` line among the signatures and an entry's `comment` explain the entry to whoever edits the table; the copies leave both out. A key can hold several entries with different `only` lists when versions need different text.
+An entry lists its branded `signatures` as they'd follow the API's name, or `returns` to copy every original overload with a returned type swapped for its branded alias. A key naming an interface or class (`fs.Stats`, `ImportMeta`) can instead list `properties`, each with its branded type; only the copies can use them. A key naming a global constant (`NaN`) can list its branded type as `constant`, for a constant the runtime makes read-only. A `"// text"` line among the signatures and an entry's `comment` explain the entry to whoever edits the table; the copies leave both out. A key can hold several entries with different `only` lists when versions need different text.
 
 For every entry, the generator finds the original declarations in the copy's upstream, and fails with the entry's name when the API is missing, so a table never creates a method upstream doesn't have. Then, in both copies:
 
 - `properties`: a declared property gets its type replaced; an inherited one (`Stats#size` comes from `StatsBase<T>`) is redeclared in the type's own interface. Brand only types that APIs return: code that builds these objects needs branded values.
+- `constant`: the constant's declared type is replaced.
 - `returns`: each matching overload gets its types swapped where it is, so calls pick the same overload as upstream.
 - `signatures`: the branded overloads go before the first original and replace originals with the same parameters. When that drops upstream's last signature, the matching branded one is repeated last, since TypeScript reads the last overload when a function is passed as a value or reflected with `ReturnType`. A kept first original gets a copy of upstream's doc comment.
 - A method the key's type inherits (the global `URL#toString` from `Object`, the global `TextDecoder#decode` from util's) is added to that type's own interface. The DOM lib declares some of these types too, and its plain members must still match their base.

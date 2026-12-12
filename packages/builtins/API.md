@@ -13,52 +13,53 @@ Every API and property that returns a brand, grouped by the TypeScript lib or pa
 
 All brands are exported from the package root: `import type { AbsolutePath } from "@branded-types/builtins"`.
 
-| Group     | Brand                                                                                | Meaning                                                                   |
-| --------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Paths     | `AbsolutePath`                                                                       | A path `path.isAbsolute()` accepts                                        |
-| Files     | `FileDescriptor`                                                                     | A file descriptor                                                         |
-|           | `FileMode`                                                                           | File type and permission bits                                             |
-| Time      | `EpochMilliseconds`                                                                  | Milliseconds since the Unix epoch (wall clock)                            |
-|           | `PerformanceTimestamp`                                                               | Milliseconds since `performance.timeOrigin` (monotonic clock)             |
-|           | `Hours`, `Minutes`, `Seconds`, `Milliseconds`, `Microseconds`, `Nanoseconds`         | Durations                                                                 |
-|           | `BigIntNanoseconds`                                                                  | A duration in nanoseconds, as a `bigint`                                  |
-|           | `EpochNanoseconds`                                                                   | Nanoseconds since the Unix epoch, as a `bigint`                           |
-| Size      | `Bytes`, `Kilobytes`                                                                 | Amounts of memory or data                                                 |
-| Numbers   | `Finite`, `Integer`, `SafeInteger`                                                   | Stacked: a `SafeInteger` is also an `Integer`, which is also `Finite`     |
-|           | `NaN`                                                                                | `NaN`, as an invalid date's time value is                                 |
-|           | `Uint32`                                                                             | An integer from 0 to 2³² − 1, also a `SafeInteger`                        |
-|           | `ZeroBased`, `OneBased`                                                              | A line or column number counted from 0 or from 1, also a `SafeInteger`    |
-| Encodings | `Hex`, `Base64`, `Base64Url`                                                         | Binary data as text                                                       |
-|           | `Json`                                                                               | Output of `JSON.stringify`                                                |
-|           | `EncodedUriComponent`, `EncodedUri`                                                  | Output of `encodeURIComponent`, `encodeURI`                               |
-|           | `AbsoluteUrl`                                                                        | A serialized `URL`                                                        |
-|           | `DataUrl`                                                                            | A `data:` URL, also an `AbsoluteUrl`                                      |
-|           | `Origin`                                                                             | `scheme://host[:port]`; an opaque origin is the string `"null"` instead   |
-|           | `FormUrlEncoded`                                                                     | Output of `URLSearchParams#toString`                                      |
-|           | `Pem`                                                                                | PEM-encoded keys or certificates                                          |
-|           | `ColonHexFingerprint`                                                                | A certificate fingerprint: `AB:CD:…`                                      |
-|           | `IsoUtcString`                                                                       | `YYYY-MM-DDTHH:mm:ss.sssZ`, also an `IsoInstant`                          |
-|           | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` | Temporal's ISO 8601 strings: `2026-01-01T12:00:00Z`, `2026-01-01`, `PT1H` |
-|           | `IsoYearMonth`, `IsoMonthDay`                                                        | Temporal's `2026-01` and `01-15`                                          |
-|           | `NfcString`, `NfdString`, `NfkcString`, `NfkdString`                                 | A Unicode-normalized string                                               |
-|           | `WellFormedString`                                                                   | A string without lone surrogates                                          |
-|           | `RegExpSource`                                                                       | A pattern that matches a string literally                                 |
-|           | `HttpDate`                                                                           | `Www, DD Mmm YYYY HH:mm:ss GMT`                                           |
-|           | `CssIdentifier`                                                                      | Output of `CSS.escape`                                                    |
-| Identity  | `UUID`                                                                               | A random UUID                                                             |
-|           | `Uid`, `Gid`                                                                         | A user or group id                                                        |
-|           | `Pid`                                                                                | An operating system process id, also a `SafeInteger`                      |
-|           | `AsyncId`                                                                            | An `async_hooks` id                                                       |
-|           | `TimerId`, `AnimationFrameId`, `IdleCallbackId`                                      | A DOM timer, animation frame or idle callback handle                      |
-|           | `Pointer`                                                                            | A native memory address from `node:ffi`, as a `bigint`                    |
-| Locales   | `LanguageTag`                                                                        | A canonical BCP 47 locale identifier                                      |
-|           | `TimeZoneId`                                                                         | An IANA time zone name or UTC offset                                      |
-|           | `CurrencyCode`                                                                       | An uppercase ISO 4217 code: `USD`                                         |
-| Network   | `IPv4`, `IPv6`                                                                       | An IP address                                                             |
-|           | `Cidr`                                                                               | An IP address with a prefix length                                        |
-|           | `MacAddress`                                                                         | `xx:xx:xx:xx:xx:xx`, lowercase                                            |
-|           | `Port`                                                                               | A port from 0 to 65535, also a `SafeInteger`                              |
-|           | `HeaderName`, `LowercaseHeaderName`                                                  | An HTTP header name; a `LowercaseHeaderName` is also a `HeaderName`       |
+| Group     | Brand                                                                                | Meaning                                                                    |
+| --------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Paths     | `AbsolutePath`                                                                       | A path `path.isAbsolute()` accepts                                         |
+| Files     | `FileDescriptor`                                                                     | A file descriptor                                                          |
+|           | `FileMode`                                                                           | File type and permission bits                                              |
+| Time      | `EpochMilliseconds`                                                                  | Milliseconds since the Unix epoch (wall clock)                             |
+|           | `ValidEpochMilliseconds`                                                             | A valid date's time value: also an `EpochMilliseconds` and a `SafeInteger` |
+|           | `PerformanceTimestamp`                                                               | Milliseconds since `performance.timeOrigin` (monotonic clock)              |
+|           | `Hours`, `Minutes`, `Seconds`, `Milliseconds`, `Microseconds`, `Nanoseconds`         | Durations                                                                  |
+|           | `BigIntNanoseconds`                                                                  | A duration in nanoseconds, as a `bigint`                                   |
+|           | `EpochNanoseconds`                                                                   | Nanoseconds since the Unix epoch, as a `bigint`                            |
+| Size      | `Bytes`, `Kilobytes`                                                                 | Amounts of memory or data                                                  |
+| Numbers   | `Finite`, `Integer`, `SafeInteger`                                                   | Stacked: a `SafeInteger` is also an `Integer`, which is also `Finite`      |
+|           | `NaN`                                                                                | `NaN`, as an invalid date's time value is                                  |
+|           | `Uint32`                                                                             | An integer from 0 to 2³² − 1, also a `SafeInteger`                         |
+|           | `ZeroBased`, `OneBased`                                                              | A line or column number counted from 0 or from 1, also a `SafeInteger`     |
+| Encodings | `Hex`, `Base64`, `Base64Url`                                                         | Binary data as text                                                        |
+|           | `Json`                                                                               | Output of `JSON.stringify`                                                 |
+|           | `EncodedUriComponent`, `EncodedUri`                                                  | Output of `encodeURIComponent`, `encodeURI`                                |
+|           | `AbsoluteUrl`                                                                        | A serialized `URL`                                                         |
+|           | `DataUrl`                                                                            | A `data:` URL, also an `AbsoluteUrl`                                       |
+|           | `Origin`                                                                             | `scheme://host[:port]`; an opaque origin is the string `"null"` instead    |
+|           | `FormUrlEncoded`                                                                     | Output of `URLSearchParams#toString`                                       |
+|           | `Pem`                                                                                | PEM-encoded keys or certificates                                           |
+|           | `ColonHexFingerprint`                                                                | A certificate fingerprint: `AB:CD:…`                                       |
+|           | `IsoUtcString`                                                                       | `YYYY-MM-DDTHH:mm:ss.sssZ`, also an `IsoInstant`                           |
+|           | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` | Temporal's ISO 8601 strings: `2026-01-01T12:00:00Z`, `2026-01-01`, `PT1H`  |
+|           | `IsoYearMonth`, `IsoMonthDay`                                                        | Temporal's `2026-01` and `01-15`                                           |
+|           | `NfcString`, `NfdString`, `NfkcString`, `NfkdString`                                 | A Unicode-normalized string                                                |
+|           | `WellFormedString`                                                                   | A string without lone surrogates                                           |
+|           | `RegExpSource`                                                                       | A pattern that matches a string literally                                  |
+|           | `HttpDate`                                                                           | `Www, DD Mmm YYYY HH:mm:ss GMT`                                            |
+|           | `CssIdentifier`                                                                      | Output of `CSS.escape`                                                     |
+| Identity  | `UUID`                                                                               | A random UUID                                                              |
+|           | `Uid`, `Gid`                                                                         | A user or group id                                                         |
+|           | `Pid`                                                                                | An operating system process id, also a `SafeInteger`                       |
+|           | `AsyncId`                                                                            | An `async_hooks` id                                                        |
+|           | `TimerId`, `AnimationFrameId`, `IdleCallbackId`                                      | A DOM timer, animation frame or idle callback handle                       |
+|           | `Pointer`                                                                            | A native memory address from `node:ffi`, as a `bigint`                     |
+| Locales   | `LanguageTag`                                                                        | A canonical BCP 47 locale identifier                                       |
+|           | `TimeZoneId`                                                                         | An IANA time zone name or UTC offset                                       |
+|           | `CurrencyCode`                                                                       | An uppercase ISO 4217 code: `USD`                                          |
+| Network   | `IPv4`, `IPv6`                                                                       | An IP address                                                              |
+|           | `Cidr`                                                                               | An IP address with a prefix length                                         |
+|           | `MacAddress`                                                                         | `xx:xx:xx:xx:xx:xx`, lowercase                                             |
+|           | `Port`                                                                               | A port from 0 to 65535, also a `SafeInteger`                               |
+|           | `HeaderName`, `LowercaseHeaderName`                                                  | An HTTP header name; a `LowercaseHeaderName` is also a `HeaderName`        |
 
 ## `es2024`
 
@@ -66,13 +67,13 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 | API                                                                                                                                                             | Returns                                              |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Date.now()`                                                                                                                                                    | `EpochMilliseconds & SafeInteger`                    |
-| `Date.parse()`, `Date.UTC()`                                                                                                                                    | `(EpochMilliseconds & SafeInteger) \| NaN`           |
-| `Date#getTime()`, `Date#valueOf()`                                                                                                                              | `(EpochMilliseconds & SafeInteger) \| NaN`           |
+| `Date.now()`                                                                                                                                                    | `ValidEpochMilliseconds`                             |
+| `Date.parse()`, `Date.UTC()`                                                                                                                                    | `ValidEpochMilliseconds \| NaN`                      |
+| `Date#getTime()`, `Date#valueOf()`                                                                                                                              | `ValidEpochMilliseconds \| NaN`                      |
 | `Date#toISOString()`                                                                                                                                            | `IsoUtcString`                                       |
 | `Date#toJSON()`                                                                                                                                                 | `IsoUtcString \| null`                               |
 | `Date#getTimezoneOffset()`                                                                                                                                      | `Minutes`                                            |
-| `Date#setTime()` and every other `Date#set…()` method                                                                                                           | `(EpochMilliseconds & SafeInteger) \| NaN`           |
+| `Date#setTime()` and every other `Date#set…()` method                                                                                                           | `ValidEpochMilliseconds \| NaN`                      |
 | `Date#toUTCString()`                                                                                                                                            | `HttpDate \| "Invalid Date"`                         |
 | `String#normalize()`, `normalize("NFC")`                                                                                                                        | `NfcString`                                          |
 | `String#normalize("NFD" \| "NFKC" \| "NFKD")`                                                                                                                   | `NfdString`, `NfkcString`, `NfkdString`              |
@@ -80,7 +81,7 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 | `String#isWellFormed()`                                                                                                                                         | Type guard: `this is WellFormedString`               |
 | `Number.isFinite(x)`, `Number.isInteger(x)`, `Number.isSafeInteger(x)`                                                                                          | Type guards: `x is Finite`, `Integer`, `SafeInteger` |
 | `Number.isNaN(x)`, `isNaN(x)`                                                                                                                                   | Type guards: `x is NaN`                              |
-| `Number.NaN`                                                                                                                                                    | `NaN`                                                |
+| `Number.NaN`, the global `NaN`                                                                                                                                  | `NaN`                                                |
 | `Math.floor()`, `Math.ceil()`, `Math.round()`, `Math.trunc()` given a `Finite`                                                                                  | `Integer`                                            |
 | `Math.clz32()`, `Math.imul()`, `DataView#getInt8/16/32()`, `getUint8/16/32()`                                                                                   | `SafeInteger`                                        |
 | `Intl.getCanonicalLocales()`, `Intl.Locale#toString()`                                                                                                          | `LanguageTag`                                        |
@@ -99,7 +100,7 @@ APIs in the `es2024` lib and below, so every supported `lib` has them.
 
 The other formatters' `supportedLocalesOf()` stay plain: their constructors are anonymous types, which a brand table can't name. Typed arrays and `Buffer` keep plain `indexOf()` results. `Array#includes()`, `indexOf()` and `lastIndexOf()` also take a plain value when the elements are branded, so `Intl.supportedValuesOf("timeZone").includes(zone)` accepts any string.
 
-An invalid date's time value is `NaN`, so `Date.parse()`, `Date.UTC()`, `Date#getTime()`, `valueOf()` and the setters return `(EpochMilliseconds & SafeInteger) | NaN`: every valid time value is an integer within ±8.64 × 10¹⁵. The `NaN` side carries no unit, so the value is only an `EpochMilliseconds` after a check rules `NaN` out: `if (!Number.isNaN(time))`, `Number.isFinite()` or `Number.isSafeInteger()`. That gives `EpochMilliseconds & SafeInteger`, what `Date.now()` always returns. `Date#toUTCString()` returns `"Invalid Date"` and `Date#toJSON()` returns `null` for an invalid date, and their types say so too, so `utc !== "Invalid Date"` narrows to `HttpDate`. `Date#toISOString()` throws instead, so its brand always holds. The global `NaN` constant stays a plain `number`: the copies can only brand functions and interface properties.
+An invalid date's time value is `NaN`, so `Date.parse()`, `Date.UTC()`, `Date#getTime()`, `valueOf()` and the setters return `ValidEpochMilliseconds | NaN`: every valid time value is an integer within ±8.64 × 10¹⁵. The `NaN` side carries no unit, so the value is only an `EpochMilliseconds` after a check rules `NaN` out: `if (!Number.isNaN(time))`, `Number.isFinite()` or `Number.isSafeInteger()`. That gives `ValidEpochMilliseconds`, what `Date.now()` always returns, and the same type as `EpochMilliseconds & SafeInteger`. `Date#toUTCString()` returns `"Invalid Date"` and `Date#toJSON()` returns `null` for an invalid date, and their types say so too, so `utc !== "Invalid Date"` narrows to `HttpDate`. `Date#toISOString()` throws instead, so its brand always holds.
 
 ## `es2025`
 
@@ -124,7 +125,7 @@ With `lib: ["esnext"]`. The `Uint8Array` methods come with `es2026` too.
 | `Temporal.Duration#total("hours")`, singular or as `{ unit }`                                                                         | `Hours`                                                                              |
 | `toString()` and `toJSON()` of `Temporal.Instant`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime`, `Duration`             | `IsoInstant`, `IsoDate`, `IsoTime`, `IsoDateTime`, `IsoZonedDateTime`, `IsoDuration` |
 | `toString()` and `toJSON()` of `Temporal.PlainYearMonth`, `PlainMonthDay`                                                             | `IsoYearMonth`, `IsoMonthDay`                                                        |
-| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `EpochMilliseconds & SafeInteger`                                                    |
+| `Temporal.Instant#epochMilliseconds`, `ZonedDateTime#epochMilliseconds`                                                               | `ValidEpochMilliseconds`                                                             |
 | `Temporal.Instant#epochNanoseconds`, `ZonedDateTime#epochNanoseconds`                                                                 | `EpochNanoseconds`                                                                   |
 | `Temporal.ZonedDateTime#timeZoneId`, `#hoursInDay`                                                                                    | `TimeZoneId`, `Hours`                                                                |
 
@@ -164,14 +165,15 @@ With `lib: ["dom"]`.
 | `document.URL`, `documentURI`, `Node#baseURI`, `PerformanceResourceTiming#name`, `PushSubscription#endpoint`, `ServiceWorker#scriptURL`, `ServiceWorkerRegistration#scope`, `NavigationDestination#url`, `NavigationHistoryEntry#url` | `AbsoluteUrl` (`\| null` for a history entry) |
 | `URL#origin`, `location.origin`                                                                                                                                                                                                       | `Origin \| "null"`                            |
 | `PublicKeyCredential#id`                                                                                                                                                                                                              | `Base64Url`                                   |
-| `BaseAudioContext#currentTime`, `AudioContext#baseLatency`, `outputLatency`, `AudioBuffer#duration`, `HTMLMediaElement#duration`                                                                                                      | `Seconds`                                     |
+| `BaseAudioContext#currentTime`, `AudioContext#baseLatency`, `outputLatency`, `AudioBuffer#duration`                                                                                                                                   | `Seconds`                                     |
+| `HTMLMediaElement#duration`                                                                                                                                                                                                           | `Seconds \| NaN`                              |
 | `AudioData#duration`                                                                                                                                                                                                                  | `Microseconds`                                |
 
 `mark()` keeps `startTime` branded only when a start time you pass is a `PerformanceTimestamp`, and `measure()` only when it starts at the time origin or at such a start time. Given a plain number, `startTime` is that number, and a mark name can carry one, so `getEntries…()` brand `startTime` only for resource entries and `measure()` otherwise brands only `duration`.
 
 The global `setTimeout()` and `setInterval()` stay plain: in a project that also loads `@types/node`, they may be Node's, which return a `Timeout` object. `crypto.subtle.exportKey("jwk")` stays plain, in the DOM and in Node, because its original overload has a literal parameter. `URL.createObjectURL()` stays plain because it's a static method.
 
-Only read-only properties of objects the browser creates are branded. Writable ones such as `HTMLMediaElement#currentTime`, and values the caller passes in such as `File#lastModified` or a mark's `name`, stay plain. Node backs the global `Request`, `WebSocket` and `EventSource` with undici, which the `@types/node` copy can't rewrite, so their `url` stays plain too. `HTMLMediaElement#duration` is `NaN` before the metadata loads and `Infinity` for a live stream: the brand marks the unit.
+Only read-only properties of objects the browser creates are branded. Writable ones such as `HTMLMediaElement#currentTime`, and values the caller passes in such as `File#lastModified` or a mark's `name`, stay plain. Node backs the global `Request`, `WebSocket` and `EventSource` with undici, which the `@types/node` copy can't rewrite, so their `url` stays plain too. `HTMLMediaElement#duration` is `NaN` before the metadata loads, which its type says, and `Infinity` for a live stream, which no type can rule out.
 
 ## Node.js (`@branded-types/node`)
 

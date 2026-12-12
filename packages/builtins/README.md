@@ -38,22 +38,22 @@ For `lib: ["es2024", "dom"]` and Node.js:
 ```json
 {
 	"devDependencies": {
-		"@branded-types/builtins": "^0.8.0",
-		"@types/node": "npm:@branded-types/node@26.6.13",
-		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.2-rc",
-		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.2-rc",
-		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.2-rc",
-		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.2-rc",
-		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.2-rc",
-		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.2-rc",
-		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.2-rc",
-		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.2-rc",
-		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.2-rc",
-		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.2-rc",
-		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.2-rc"
+		"@branded-types/builtins": "^0.9.0",
+		"@types/node": "npm:@branded-types/node@26.6.14",
+		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.3-rc",
+		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.3-rc",
+		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.3-rc",
+		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.3-rc",
+		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.3-rc",
+		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.3-rc",
+		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.3-rc",
+		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.3-rc",
+		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.3-rc",
+		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.3-rc",
+		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.3-rc"
 	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.13"
+		"@types/node": "npm:@branded-types/node@26.6.14"
 	}
 }
 ```
@@ -101,7 +101,7 @@ Brands are erased at compile time.
 
 - **New brands can break inference.** `let p = path.resolve(x); p = "other"` stops compiling, because `p` is now an `AbsolutePath`.
 - **Arithmetic drops brands.** `performance.now() - start` is a plain `number`.
-- **Brands mark the unit, not validity, except for `Date`.** `HTMLMediaElement#duration` is a `Seconds` even while it is `NaN`. A `Date` can be invalid, and its types say so: `Date.parse("nope")` is `(EpochMilliseconds & SafeInteger) | NaN` until `Number.isNaN()` rules `NaN` out, and `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
+- **Brands mark the unit, not validity, except where `NaN` can be typed.** A value that can be `NaN` says so: `Date.parse("nope")` is `ValidEpochMilliseconds | NaN` and `HTMLMediaElement#duration` is `Seconds | NaN` until `Number.isNaN()` rules `NaN` out. `Infinity` has no type, so `duration` is still a `Seconds` for a live stream. An invalid date's strings are in the types too: `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
 - **An original overload with a literal parameter wins.** TypeScript tries overloads whose parameters are literal types first, in declaration order, so the DOM's `crypto.subtle.exportKey("jwk")` stays plain.
 - **Values from the host's configuration are only as valid as that configuration.** Node doesn't check `HOME`, `TMPDIR` or `NODE_PATH`, so `os.homedir()`, `os.tmpdir()` and `require.resolve.paths()` can be relative when they are. A default `resolvedOptions().timeZone` or `.locale`, and `Temporal.Now.timeZoneId()`, follow `TZ` and `LANG`: an unset or invalid `TZ` gives `Etc/Unknown`, which `Intl` and Temporal reject, or `undefined`.
 - **`AbsolutePath` is absolute in the path flavor that made it.** `path.win32` on POSIX, or `path.posix` on Windows, gives paths the host's `path.isAbsolute()` rejects.

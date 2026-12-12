@@ -58,12 +58,12 @@ export default {
 
 	"Temporal.Instant": {
 		comment: "An Instant is always within Date's range, so its milliseconds are a safe integer.",
-		properties: { epochMilliseconds: "EpochMilliseconds & SafeInteger", epochNanoseconds: "EpochNanoseconds" },
+		properties: { epochMilliseconds: "ValidEpochMilliseconds", epochNanoseconds: "EpochNanoseconds" },
 	},
 	"Temporal.ZonedDateTime": {
 		comment: "A day's length in hours varies around offset changes: 23, 24, 25 or 23.5.",
 		properties: {
-			epochMilliseconds: "EpochMilliseconds & SafeInteger",
+			epochMilliseconds: "ValidEpochMilliseconds",
 			epochNanoseconds: "EpochNanoseconds",
 			timeZoneId: "TimeZoneId",
 			hoursInDay: "Hours",

@@ -320,6 +320,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 };
 
 // Copies a target's @types/node or lib files with every table entry written in place:
+// - `constant`: a global constant's declared type is replaced.
 // - `properties`: a property the type declares gets its type replaced; one it inherits, like
 //   Stats#size from StatsBase<T>, is redeclared in the type's own interface with upstream's comment,
 //   which TypeScript allows for a subtype.
@@ -511,6 +512,26 @@ const generateCopy = async (target) => {
 		}
 	};
 
+	// A global constant, like `NaN`: its declared type is replaced.
+	const brandConstant = (key, entry) => {
+		const symbol = checker.getSymbolsInScope(scope, SymbolFlags.Variable).find((s) => s.name === key);
+		if (!symbol) fail(key, target.name, "is not a global constant");
+		const declarations = declarationsOf(symbol).filter(is.isVariableDeclaration);
+		if (!declarations.length || !declarations.every(ours))
+			fail(key, target.name, `is not a variable declared in ${target.from ?? "the lib"}`);
+		const text = qualify(key, entry.constant);
+		const original = checker.typeToString(
+			checker.getTypeOfSymbol(symbol),
+			undefined,
+			TypeFormatFlags.UseFullyQualifiedType | TypeFormatFlags.NoTruncation,
+		);
+		checks.push({ key, name: key, text, original });
+		for (const d of declarations) {
+			if (!d.type) fail(key, target.name, "has no declared type");
+			addEdit(d, { start: d.type.getStart(d.getSourceFile()), end: d.type.end, text });
+		}
+	};
+
 	const brandSignatures = (key, entry) => {
 		const site = locate(project, key, target.only, () => true);
 		const originals = site.declarations;
@@ -623,6 +644,7 @@ const generateCopy = async (target) => {
 			const [entry] = variants;
 			if (!entry) continue;
 			if ("properties" in entry) brandProperties(key, entry);
+			else if ("constant" in entry) brandConstant(key, entry);
 			else brandSignatures(key, entry);
 		}
 	}

@@ -35,18 +35,18 @@ Install each package as an npm alias, at a version with your TypeScript's major 
 ```json
 {
 	"devDependencies": {
-		"@branded-types/builtins": "^0.8.0",
-		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.2-rc",
-		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.2-rc",
-		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.2-rc",
-		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.2-rc",
-		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.2-rc",
-		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.2-rc",
-		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.2-rc",
-		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.2-rc",
-		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.2-rc",
-		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.2-rc",
-		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.2-rc"
+		"@branded-types/builtins": "^0.9.0",
+		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.3-rc",
+		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.3-rc",
+		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.3-rc",
+		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.3-rc",
+		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.3-rc",
+		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.3-rc",
+		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.3-rc",
+		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.3-rc",
+		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.3-rc",
+		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.3-rc",
+		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.3-rc"
 	}
 }
 ```
