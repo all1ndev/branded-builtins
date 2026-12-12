@@ -1,7 +1,7 @@
 {
 	"name": "@branded-types/node",
-	"version": "26.6.0",
-	"description": "@types/node 26.6.0 with branded property types from @branded-types/builtins. Install it as an npm alias of @types/node.",
+	"version": "26.6.12",
+	"description": "@types/node 26.6.12 with branded property types from @branded-types/builtins. Install it as an npm alias of @types/node.",
 	"keywords": [
 		"typescript",
 		"types",
