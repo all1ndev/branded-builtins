@@ -39,7 +39,7 @@ For `lib: ["es2024", "dom"]` and Node.js:
 {
 	"devDependencies": {
 		"@branded-types/builtins": "^0.7.0",
-		"@types/node": "npm:@branded-types/node@26.6.0",
+		"@types/node": "npm:@branded-types/node@26.6.12",
 		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.1-rc",
 		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.1-rc",
 		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.1-rc",
@@ -53,7 +53,7 @@ For `lib: ["es2024", "dom"]` and Node.js:
 		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.1-rc"
 	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.0"
+		"@types/node": "npm:@branded-types/node@26.6.12"
 	}
 }
 ```
