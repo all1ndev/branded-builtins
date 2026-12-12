@@ -6,6 +6,7 @@ test
 test/node-dom
 test/ts-reset
 test/dom
+test/es5
 test/es2024
 test/esnext
 test/root
@@ -16,4 +17,5 @@ for project in $projects; do
 	node node_modules/typescript/bin/tsc -p "$project"
 done
 node test/runtime.mjs
+node test/versions.mjs
 node scripts/generate.mjs --verify

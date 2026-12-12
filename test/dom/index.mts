@@ -147,7 +147,11 @@ anchor.origin satisfies B.Origin | "null";
 audioContext.currentTime satisfies B.Seconds;
 audioContext.baseLatency satisfies B.Seconds;
 declare const media: HTMLVideoElement;
+media.duration satisfies B.Seconds | B.NaN;
+// @ts-expect-error NaN before the metadata loads
 media.duration satisfies B.Seconds;
+const duration = media.duration;
+if (!Number.isNaN(duration)) duration satisfies B.Seconds;
 // @ts-expect-error writable, so it stays plain
 media.currentTime satisfies B.Seconds;
 declare const audioData: AudioData;

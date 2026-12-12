@@ -27,6 +27,8 @@ export type Base64Url = Brand<string, "Base64Url">;
 
 /** Milliseconds since the Unix epoch, as returned by `Date.now()`. */
 export type EpochMilliseconds = Brand<number, "EpochMilliseconds">;
+/** The time value of a valid date: a safe integer within ±8.64e15, as `Date.now()` returns. Also an `EpochMilliseconds` and a `SafeInteger`. */
+export type ValidEpochMilliseconds = Brand<number, "Finite" | "Integer" | "SafeInteger" | "EpochMilliseconds">;
 /** Milliseconds since `performance.timeOrigin`, as returned by `performance.now()`. */
 export type PerformanceTimestamp = Brand<number, "PerformanceTimestamp">;
 /** A duration in milliseconds. */

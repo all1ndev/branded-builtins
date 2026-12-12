@@ -23,13 +23,13 @@ const arraySearch = (returns: string) => ({
 const safeInteger = (parameters: string) => ({ signatures: [`(${parameters}): SafeInteger`] });
 // A time value: NaN for an invalid date, else an integer within ±8.64e15, so a safe one.
 const timeValue = (parameters: string) => ({
-	signatures: [`(${parameters}): (EpochMilliseconds & SafeInteger) | NaN`],
+	signatures: [`(${parameters}): ValidEpochMilliseconds | NaN`],
 });
 
 export default {
 	"Date.now": {
 		comment: "Always a valid time value: an integer within ±8.64e15, so a safe one.",
-		signatures: ["(): EpochMilliseconds & SafeInteger"],
+		signatures: ["(): ValidEpochMilliseconds"],
 	},
 	"Date.parse": {
 		comment: "NaN carries no unit, so a time value can't be used as one until a check drops NaN.",
@@ -116,6 +116,7 @@ export default {
 		signatures: ["(number: number): number is NaN"],
 	},
 	"NumberConstructor": { properties: { NaN: "NaN" } },
+	"NaN": { comment: "Non-writable on the global object, so the brand holds.", constant: "NaN" },
 	"Number.isFinite": { signatures: ["(number: unknown): number is Finite"] },
 	"Number.isInteger": { signatures: ["(number: unknown): number is Integer"] },
 	"Number.isSafeInteger": { signatures: ["(number: unknown): number is SafeInteger"] },
@@ -165,17 +166,37 @@ export default {
 	"Intl.ListFormat#resolvedOptions": { signatures: ["(): ResolvedListFormatOptions & { locale: LanguageTag }"] },
 	"Intl.Segmenter#resolvedOptions": { signatures: ["(): ResolvedSegmenterOptions & { locale: LanguageTag }"] },
 	"Intl.DateTimeFormat.supportedLocalesOf": {
-		comment: "The other formatters' constructors are anonymous types, which a key can't name.",
-		signatures: ["(locales: LocalesArgument, options?: DateTimeFormatOptions): LanguageTag[]"],
+		comment: [
+			"The other formatters' constructors are anonymous types, which a key can't name. es5 (es2018 for",
+			"PluralRules) declares the string overload and es2020 the LocalesArgument one, which a lower lib",
+			"doesn't declare: inPlace keeps each in its lib.",
+		].join("\n"),
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: DateTimeFormatOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: DateTimeFormatOptions): LanguageTag[]",
+		],
 	},
 	"Intl.Collator.supportedLocalesOf": {
-		signatures: ["(locales: LocalesArgument, options?: CollatorOptions): LanguageTag[]"],
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: CollatorOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: CollatorOptions): LanguageTag[]",
+		],
 	},
 	"Intl.NumberFormat.supportedLocalesOf": {
-		signatures: ["(locales: LocalesArgument, options?: NumberFormatOptions): LanguageTag[]"],
+		inPlace: true,
+		signatures: [
+			"(locales: string | string[], options?: NumberFormatOptions): LanguageTag[]",
+			"(locales: LocalesArgument, options?: NumberFormatOptions): LanguageTag[]",
+		],
 	},
 	"Intl.PluralRules.supportedLocalesOf": {
-		signatures: ['(locales: LocalesArgument, options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]'],
+		inPlace: true,
+		signatures: [
+			'(locales: string | readonly string[], options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]',
+			'(locales: LocalesArgument, options?: { localeMatcher?: "lookup" | "best fit" }): LanguageTag[]',
+		],
 	},
 
 	"JSON.stringify": {

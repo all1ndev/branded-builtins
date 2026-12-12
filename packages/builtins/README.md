@@ -33,32 +33,38 @@ This package holds the brand types. The brands themselves come with copies of th
 - [`@branded-types/lib-*`](../lib-es5/README.md) for JavaScript and the DOM: TypeScript's lib files with the brands written in, one package per lib, at your TypeScript's major and minor.
 - [`@branded-types/node`](../node/README.md) for Node.js: `@types/node` 26 with the brands written in. Override it so that dependencies get the same copy.
 
-For `lib: ["es2024", "dom"]` and Node.js:
+With Node.js, at your Node.js major and TypeScript minor, and every lib package whatever your `lib`:
+
+```sh
+npm i -D @branded-types/builtins \
+  @types/node@npm:@branded-types/node@26 \
+  @typescript/lib-es5@npm:@branded-types/lib-es5@7.1 \
+  @typescript/lib-es2015@npm:@branded-types/lib-es2015@7.1 \
+  @typescript/lib-es2016@npm:@branded-types/lib-es2016@7.1 \
+  @typescript/lib-es2017@npm:@branded-types/lib-es2017@7.1 \
+  @typescript/lib-es2018@npm:@branded-types/lib-es2018@7.1 \
+  @typescript/lib-es2020@npm:@branded-types/lib-es2020@7.1 \
+  @typescript/lib-es2021@npm:@branded-types/lib-es2021@7.1 \
+  @typescript/lib-es2022@npm:@branded-types/lib-es2022@7.1 \
+  @typescript/lib-es2023@npm:@branded-types/lib-es2023@7.1 \
+  @typescript/lib-es2024@npm:@branded-types/lib-es2024@7.1 \
+  @typescript/lib-es2025@npm:@branded-types/lib-es2025@7.1 \
+  @typescript/lib-es2026@npm:@branded-types/lib-es2026@7.1 \
+  @typescript/lib-esnext@npm:@branded-types/lib-esnext@7.1 \
+  @typescript/lib-dom@npm:@branded-types/lib-dom@7.1
+```
+
+Then point `@types/node` in your dependencies at the same copy, in `package.json`:
 
 ```json
 {
-	"devDependencies": {
-		"@branded-types/builtins": "^0.8.0",
-		"@types/node": "npm:@branded-types/node@26.6.13",
-		"@typescript/lib-es5": "npm:@branded-types/lib-es5@7.1.2-rc",
-		"@typescript/lib-es2015": "npm:@branded-types/lib-es2015@7.1.2-rc",
-		"@typescript/lib-es2016": "npm:@branded-types/lib-es2016@7.1.2-rc",
-		"@typescript/lib-es2017": "npm:@branded-types/lib-es2017@7.1.2-rc",
-		"@typescript/lib-es2018": "npm:@branded-types/lib-es2018@7.1.2-rc",
-		"@typescript/lib-es2020": "npm:@branded-types/lib-es2020@7.1.2-rc",
-		"@typescript/lib-es2021": "npm:@branded-types/lib-es2021@7.1.2-rc",
-		"@typescript/lib-es2022": "npm:@branded-types/lib-es2022@7.1.2-rc",
-		"@typescript/lib-es2023": "npm:@branded-types/lib-es2023@7.1.2-rc",
-		"@typescript/lib-es2024": "npm:@branded-types/lib-es2024@7.1.2-rc",
-		"@typescript/lib-dom": "npm:@branded-types/lib-dom@7.1.2-rc"
-	},
 	"overrides": {
-		"@types/node": "npm:@branded-types/node@26.6.13"
+		"@types/node": "$@types/node"
 	}
 }
 ```
 
-The [lib copies' README](../lib-es5/README.md#packages) lists the packages for each `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
+The [lib copies' README](../lib-es5/README.md#packages) explains why every lib package, though TypeScript loads only those for your `lib`. A library whose published declaration files infer branded types imports them from this package, so it needs it in `dependencies` instead.
 
 ## Setup
 
@@ -101,7 +107,7 @@ Brands are erased at compile time.
 
 - **New brands can break inference.** `let p = path.resolve(x); p = "other"` stops compiling, because `p` is now an `AbsolutePath`.
 - **Arithmetic drops brands.** `performance.now() - start` is a plain `number`.
-- **Brands mark the unit, not validity, except for `Date`.** `HTMLMediaElement#duration` is a `Seconds` even while it is `NaN`. A `Date` can be invalid, and its types say so: `Date.parse("nope")` is `(EpochMilliseconds & SafeInteger) | NaN` until `Number.isNaN()` rules `NaN` out, and `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
+- **Brands mark the unit, not validity, except where `NaN` can be typed.** A value that can be `NaN` says so: `Date.parse("nope")` is `ValidEpochMilliseconds | NaN` and `HTMLMediaElement#duration` is `Seconds | NaN` until `Number.isNaN()` rules `NaN` out. `Infinity` has no type, so `duration` is still a `Seconds` for a live stream. An invalid date's strings are in the types too: `Date#toUTCString()` is `HttpDate | "Invalid Date"`.
 - **An original overload with a literal parameter wins.** TypeScript tries overloads whose parameters are literal types first, in declaration order, so the DOM's `crypto.subtle.exportKey("jwk")` stays plain.
 - **Values from the host's configuration are only as valid as that configuration.** Node doesn't check `HOME`, `TMPDIR` or `NODE_PATH`, so `os.homedir()`, `os.tmpdir()` and `require.resolve.paths()` can be relative when they are. A default `resolvedOptions().timeZone` or `.locale`, and `Temporal.Now.timeZoneId()`, follow `TZ` and `LANG`: an unset or invalid `TZ` gives `Etc/Unknown`, which `Intl` and Temporal reject, or `undefined`.
 - **`AbsolutePath` is absolute in the path flavor that made it.** `path.win32` on POSIX, or `path.posix` on Windows, gives paths the host's `path.isAbsolute()` rejects.
@@ -115,7 +121,7 @@ Brands are erased at compile time.
 
 - TypeScript 7.1 or later (7.1.1-rc and up).
 - Node.js types through `@branded-types/node`, a copy of `@types/node` 26.6.0 or later.
-- ES and DOM types through `@branded-types/lib-*`, copies of the lib files of the TypeScript minor in their version, for a `lib` of `es2024` or later.
+- ES and DOM types through `@branded-types/lib-*`, copies of the lib files of the TypeScript minor in their version, for any `lib` from `es5` up.
 - Both `fs` and `node:fs` style imports, in ES modules and CommonJS.
 
 ## Versioning

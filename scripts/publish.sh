@@ -18,11 +18,17 @@ for dir in packages/builtins packages/node packages/lib-*; do
 		exit 1
 	fi
 	# A prerelease goes under its first identifier (7.1.1-rc under `rc`), which keeps `latest` on a
-	# stable release; npm refuses a prerelease without a tag.
+	# stable release; npm refuses a prerelease without a tag. While a package has no stable release, it
+	# goes under `latest` instead: npm points `latest` at a package's first version and never moves it,
+	# so an install without a version would keep getting that one.
 	case $version in
 	*-*)
 		tag=${version#*-}
 		tag=${tag%%.*}
+		latest=$(npm view "$name" dist-tags.latest 2>/dev/null || true)
+		case $latest in
+		"" | *-*) tag=latest ;;
+		esac
 		;;
 	*) tag=latest ;;
 	esac

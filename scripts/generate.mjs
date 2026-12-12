@@ -7,7 +7,7 @@
 // Usage: node scripts/generate.mjs [--check] [--verify] [target...]
 //   --check    type-check each copy as an install loads it
 //   --verify   write nothing; fail when a committed file of a copy differs from the output (each
-//              package.json, and the lib packages' READMEs)
+//              package.json, and the lib packages' READMEs), or package-lock.json doesn't match them
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -16,6 +16,7 @@ import path from "node:path";
 import { SyntaxKind } from "typescript/ast";
 import * as is from "typescript/ast/is";
 import { API, formatDiagnostics, SymbolFlags, TypeFormatFlags } from "typescript/sync";
+import { copyVersion } from "./versions.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 // The package name, as the @types/node copy imports the brands.
@@ -320,6 +321,7 @@ const locate = ({ checker, scope }, key, target, ours, { type: wantType = false 
 };
 
 // Copies a target's @types/node or lib files with every table entry written in place:
+// - `constant`: a global constant's declared type is replaced.
 // - `properties`: a property the type declares gets its type replaced; one it inherits, like
 //   Stats#size from StatsBase<T>, is redeclared in the type's own interface with upstream's comment,
 //   which TypeScript allows for a subtype.
@@ -511,6 +513,26 @@ const generateCopy = async (target) => {
 		}
 	};
 
+	// A global constant, like `NaN`: its declared type is replaced.
+	const brandConstant = (key, entry) => {
+		const symbol = checker.getSymbolsInScope(scope, SymbolFlags.Variable).find((s) => s.name === key);
+		if (!symbol) fail(key, target.name, "is not a global constant");
+		const declarations = declarationsOf(symbol).filter(is.isVariableDeclaration);
+		if (!declarations.length || !declarations.every(ours))
+			fail(key, target.name, `is not a variable declared in ${target.from ?? "the lib"}`);
+		const text = qualify(key, entry.constant);
+		const original = checker.typeToString(
+			checker.getTypeOfSymbol(symbol),
+			undefined,
+			TypeFormatFlags.UseFullyQualifiedType | TypeFormatFlags.NoTruncation,
+		);
+		checks.push({ key, name: key, text, original });
+		for (const d of declarations) {
+			if (!d.type) fail(key, target.name, "has no declared type");
+			addEdit(d, { start: d.type.getStart(d.getSourceFile()), end: d.type.end, text });
+		}
+	};
+
 	const brandSignatures = (key, entry) => {
 		const site = locate(project, key, target.only, () => true);
 		const originals = site.declarations;
@@ -575,16 +597,32 @@ const generateCopy = async (target) => {
 		const kept = originals.filter((d) => !dropped.includes(d));
 		const lastKey = parametersKey(signatureText(originals.at(-1)));
 
+		// With `inPlace`, a branded overload that replaces an original in another file, like es2020's
+		// merged into an interface es5 declares, goes there: it can name a type only that lib declares
+		// (LocalesArgument), and a later lib's overloads come first in the merged interface.
+		const declareAt = (node, s) => {
+			const source = node.getSourceFile();
+			const name = site.kind === "call" ? "" : node.name.getText(source);
+			const prefix =
+				site.kind === "call" ? "" : source.text.slice(node.getStart(source), node.name.getStart(source));
+			return `${prefix}${name}${qualify(key, s, { at: node, wrap })};`;
+		};
+		const elsewhere = new Map(
+			dropped
+				.filter((d) => entry.inPlace && d.getSourceFile() !== at.getSourceFile())
+				.map((d) => [parametersKey(signatureText(d)), d]),
+		);
+		const declare = (s) => declareAt(at, s);
 		const source = at.getSourceFile();
-		const name = site.kind === "call" ? "" : at.name.getText(source);
-		const prefix = site.kind === "call" ? "" : source.text.slice(at.getStart(source), at.name.getStart(source));
-		const declare = (s) => `${prefix}${name}${qualify(key, s, { at, wrap })};`;
 		const indent = lineIndent(at);
-		const block = branded.map(declare).join(`\n${indent}`);
+		const block = branded
+			.filter((s) => !elsewhere.has(parametersKey(s)))
+			.map(declare)
+			.join(`\n${indent}`);
 		// The block goes after the first original's comment, which then documents it. A kept original
 		// gets a copy of that comment, so hovering a call that picks it still shows upstream's docs.
 		if (dropped.includes(at)) addEdit(at, { start: at.getStart(source), end: at.end, text: block });
-		else {
+		else if (block) {
 			const doc = source.text
 				.slice(at.pos, at.getStart(source))
 				.match(/\/\*\*[^]*?\*\//g)
@@ -592,9 +630,17 @@ const generateCopy = async (target) => {
 			const text = `${block}\n${indent}${doc ? `${doc}\n${indent}` : ""}`;
 			addEdit(at, { start: at.getStart(source), end: at.getStart(source), text });
 		}
-		for (const d of dropped) if (d !== at) addEdit(d, { start: d.pos, end: d.end, text: "" });
-		// Keep upstream's last signature last, or its branded replacement.
-		if (keyOf.has(lastKey) && (kept.length || parametersKey(branded.at(-1)) !== lastKey)) {
+		for (const [k, d] of elsewhere)
+			addEdit(d, { start: d.getStart(d.getSourceFile()), end: d.end, text: declareAt(d, keyOf.get(k)) });
+		for (const d of dropped)
+			if (d !== at && !elsewhere.has(parametersKey(signatureText(d))))
+				addEdit(d, { start: d.pos, end: d.end, text: "" });
+		// Keep upstream's last signature last, or its branded replacement, unless it was replaced in place.
+		if (
+			keyOf.has(lastKey) &&
+			!elsewhere.has(lastKey) &&
+			(kept.length || parametersKey(branded.at(-1)) !== lastKey)
+		) {
 			const after = kept.at(-1) ?? at;
 			addEdit(after, {
 				start: after.end,
@@ -623,6 +669,7 @@ const generateCopy = async (target) => {
 			const [entry] = variants;
 			if (!entry) continue;
 			if ("properties" in entry) brandProperties(key, entry);
+			else if ("constant" in entry) brandConstant(key, entry);
 			else brandSignatures(key, entry);
 		}
 	}
@@ -770,17 +817,10 @@ const libPackages = (target, edits, edited, pkg) => {
 	return files;
 };
 
-// A copy's version, as DefinitelyTyped versions @types packages: the major and minor are upstream's,
-// and the patch counts the copy's releases in that minor. It goes up whenever what the copy publishes
-// changes (upstream's files, a brand, a dependency range), so a brand ships without waiting for an
-// upstream release. A prerelease upstream (7.1.1-rc) keeps its identifier, so the copy publishes under
-// the same dist-tag. Each package.json keeps the hash of what its version publishes. The README stays
-// out of the hash, since its install snippet names every copy's version.
-//
-// A changed copy moves one past its version on main, which merging releases, so a branch that runs
-// this again keeps one bump. Without main (a shallow CI checkout), the committed package.json is the
-// reference: CI only verifies it, or regenerates on main.
-const versions = new Map();
+// Each package.json keeps the hash of what its version publishes (see scripts/versions.mjs). The
+// README stays out of the hash, since its install snippet names every copy's version. Without main (a
+// shallow CI checkout), the committed package.json is the reference: CI only verifies it, or
+// regenerates on main.
 const onMain = (file) => {
 	try {
 		const text = execFileSync("git", ["show", `origin/main:${path.relative(root, file)}`], {
@@ -792,20 +832,13 @@ const onMain = (file) => {
 	} catch {}
 };
 const versioned = (folder, manifest, upstream, published) => {
-	const [, major, minor, prerelease = ""] = upstream.match(/^(\d+)\.(\d+)\.\d+(-.+)?$/);
 	const hash = crypto.createHash("sha256").update(JSON.stringify(manifest));
 	for (const [file, text] of [...published].filter(([f]) => f !== "README.md").sort(([a], [b]) => (a < b ? -1 : 1)))
 		hash.update(`\0${file}\0${text}`);
 	const contentHash = hash.digest("hex");
 	const file = path.join(root, folder, "package.json");
 	const committed = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-	const next = (base) => {
-		const [, baseMajor, baseMinor, patch] = base.version?.match(/^(\d+)\.(\d+)\.(\d+)/) ?? [];
-		if (baseMajor !== major || baseMinor !== minor) return `${major}.${minor}.0${prerelease}`;
-		return base.contentHash === contentHash ? base.version : `${major}.${minor}.${Number(patch) + 1}${prerelease}`;
-	};
-	const version = committed.contentHash === contentHash ? committed.version : next(onMain(file) ?? committed);
-	versions.set(manifest.name, version);
+	const version = copyVersion({ upstream, contentHash, committed, main: () => onMain(file) });
 	const { name, ...rest } = manifest;
 	return `${JSON.stringify({ name, version, ...rest, contentHash }, null, "\t")}\n`;
 };
@@ -817,27 +850,17 @@ const brandsRange = (version) => {
 	return major === 0 ? `>=${version} <1.0.0` : `^${version}`;
 };
 
-// The READMEs whose install snippets name the current versions: the brands package's, the
-// @types/node copy's, and the lib copies' template. Every release changes one of them, so each run
-// rewrites them after generating the copies, and --verify fails on a stale one.
+// The READMEs whose install snippets name the copies by a range: @types/node's major and TypeScript's
+// major and minor. Only a new one of those changes them, which each run rewrites, and --verify fails
+// on a stale one.
 const versionedReadmes = ["packages/builtins/README.md", "packages/node/README.md", "scripts/lib-README.md"];
-// A copy this run didn't generate keeps its committed version.
 const withVersions = (text) => {
-	const version = (folder) => JSON.parse(fs.readFileSync(path.join(root, folder, "package.json"), "utf8")).version;
-	const copy = (name, folder) => versions.get(name) ?? version(folder);
+	const read = (folder) => JSON.parse(fs.readFileSync(path.join(root, folder, "package.json"), "utf8")).version;
+	const [node] = read(targets.find((t) => t.name === "types-node").from).split(".");
+	const [major, minor] = typescriptVersion().split(".");
 	return text
-		.replaceAll(
-			/("@branded-types\/builtins": "\^)[^"]+"/g,
-			(_, before) => `${before}${version("packages/builtins")}"`,
-		)
-		.replaceAll(
-			/("npm:(@branded-types\/node)@)[^"]+"/g,
-			(_, before, name) => `${before}${copy(name, "packages/node")}"`,
-		)
-		.replaceAll(
-			/("npm:(@branded-types\/lib-([a-z0-9]+))@)[^"]+"/g,
-			(_, before, name, lib) => `${before}${copy(name, `packages/lib-${lib}`)}"`,
-		);
+		.replaceAll(/(npm:@branded-types\/node@)[\w.-]+/g, `$1${node}`)
+		.replaceAll(/(npm:@branded-types\/lib-[a-z0-9]+@)[\w.-]+/g, `$1${major}.${minor}`);
 };
 const syncReadmes = () => {
 	let ok = true;
@@ -851,6 +874,42 @@ const syncReadmes = () => {
 		} else fs.writeFileSync(path.join(root, file), updated);
 	}
 	return ok;
+};
+
+// The workspace packages whose package-lock.json entry no longer matches their package.json: a copy
+// or the brands package with a new version or range. `npm ci` doesn't check them.
+const staleLockEntries = () => {
+	const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+	const same = (a, b) =>
+		JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+	return fs.readdirSync(path.join(root, "packages")).filter((dir) => {
+		const file = path.join(root, "packages", dir, "package.json");
+		if (!fs.existsSync(file)) return false;
+		const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+		const entry = lock.packages[`packages/${dir}`];
+		return (
+			!entry ||
+			entry.version !== pkg.version ||
+			!same(entry.dependencies, pkg.dependencies) ||
+			!same(entry.peerDependencies, pkg.peerDependencies)
+		);
+	});
+};
+// Updates the lockfile when a package changed, so a regenerated copy's new version lands in it.
+const syncLockfile = () => {
+	const stale = staleLockEntries();
+	if (!stale.length) return true;
+	if (flag("--verify")) {
+		console.error(`package-lock.json is out of date for ${stale.join(", ")}: run npm run generate`);
+		return false;
+	}
+	execFileSync("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], {
+		cwd: root,
+		stdio: "inherit",
+		shell: process.platform === "win32",
+	});
+	console.log(`updated package-lock.json for ${stale.join(", ")}`);
+	return true;
 };
 
 // The files a copy commits, so the workspace can install it and GitHub shows each lib package's
@@ -988,6 +1047,8 @@ async function main() {
 		console.log(`wrote ${target.from ? target.out : `${target.out}/${target.folderPrefix}*`}`);
 		if (flag("--check") && !checkCopy(target, result)) ok = false;
 	}
+	// After the copies are written, since npm reads their package.json files.
+	if (!syncLockfile()) ok = false;
 	api.close();
 	fs.rmSync(path.dirname(empty), { recursive: true });
 	process.exitCode = ok ? 0 : 1;

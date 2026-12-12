@@ -23,13 +23,12 @@ jobs:
             - run: npm ci
             - run: npm update typescript @types26/node
             - run: npm ls @types26/node typescript
-            # Updates the copies' committed package.json files. A new TypeScript minor can break a table
-            # entry: the PR still opens, with the failure, for a fix by hand.
+            # Updates the copies' committed package.json files, and their versions in the lockfile. A new
+            # TypeScript minor can break a table entry: the PR still opens, with the failure, for a fix by
+            # hand.
             - id: generate
               run: npm run generate
               continue-on-error: true
-            # The copies' versions and dependencies are in the lockfile too.
-            - run: npm install --package-lock-only
             - id: test
               if: steps.generate.outcome == 'success'
               run: npm test
